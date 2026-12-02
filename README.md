@@ -17,10 +17,10 @@ Or on Windows, double-click `start.bat`.
 
 ## How to play
 
-| Action | Keyboard | Phone |
-| --- | --- | --- |
-| Move | WASD / Arrow keys | Drag on the left side |
-| Dash | Space | Tap the right side |
+| Action | Mouse | Keyboard | Phone |
+| --- | --- | --- | --- |
+| Move | Ball rolls toward the cursor | WASD / Arrow keys | Drag on the left side |
+| Dash | Left click | Space | Tap the right side |
 | Start game (lobby) | Enter | Start button |
 | Mute | M | 🔊 button |
 
