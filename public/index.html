@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BONK ARENA</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d1a; color: #fff;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas { display: block; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 40%, rgba(40,30,90,.55), rgba(5,6,15,.92)); z-index: 10; }
+  .card { width: min(420px, 92vw); padding: 32px 28px; border-radius: 22px; background: rgba(22,24,44,.92);
+    box-shadow: 0 20px 60px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.07); text-align: center; }
+  h1 { margin: 0 0 6px; font-size: 46px; letter-spacing: 2px; font-weight: 900; line-height: 1;
+    background: linear-gradient(90deg, #ff4d6d, #ffd43b, #4dabff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { margin: 0 0 22px; color: #a9acc9; font-size: 15px; }
+  input { width: 100%; padding: 13px 16px; border-radius: 12px; border: 2px solid #2d3158; background: #12142a;
+    color: #fff; font-size: 17px; outline: none; text-align: center; }
+  input:focus { border-color: #4dabff; }
+  #colors { display: flex; justify-content: center; gap: 9px; margin: 16px 0 20px; flex-wrap: wrap; }
+  .sw { width: 32px; height: 32px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: transform .1s; }
+  .sw.on { border-color: #fff; transform: scale(1.15); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; color: #fff; }
+  #play { width: 100%; padding: 14px; font-size: 20px; font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(90deg, #ff4d6d, #ff922b); box-shadow: 0 6px 20px rgba(255,77,109,.4); }
+  #play:hover { filter: brightness(1.1); }
+  .how { margin-top: 20px; font-size: 13px; color: #8a8db0; line-height: 1.7; }
+  kbd { background: #2a2d4f; border-radius: 5px; padding: 1px 6px; font-family: inherit; color: #dfe1ff; font-size: 12px; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #scores { position: absolute; top: 14px; right: 14px; min-width: 190px; background: rgba(15,17,34,.75);
+    border-radius: 14px; padding: 10px 12px; font-size: 14px; backdrop-filter: blur(4px); }
+  #scores .row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  #scores .row.out { opacity: .4; }
+  #scores .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  #scores .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+  #scores .me { font-weight: 800; }
+  #scores .pips { display: flex; gap: 3px; }
+  #scores .pip { width: 7px; height: 7px; border-radius: 50%; background: #333754; }
+  #scores .bot { font-size: 10px; color: #8a8db0; border: 1px solid #444869; border-radius: 4px; padding: 0 3px; }
+  #scores .title { font-size: 11px; letter-spacing: 1.5px; color: #8a8db0; margin-bottom: 4px; }
+  #feed { position: absolute; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  #feed div { background: rgba(15,17,34,.75); padding: 6px 12px; border-radius: 10px; animation: fin .25s ease-out; transition: opacity .5s; }
+  @keyframes fin { from { transform: translateX(-20px); opacity: 0; } }
+  #center { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-weight: 900;
+    text-shadow: 0 4px 20px rgba(0,0,0,.6); }
+  #center .big { font-size: clamp(48px, 11vw, 120px); line-height: 1; }
+  #center .mid { font-size: clamp(26px, 5vw, 48px); }
+  #center .small { font-size: 18px; font-weight: 600; color: #c6c8e6; margin-top: 8px; }
+  .pop { animation: pop .35s cubic-bezier(.3,1.8,.6,1); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  #lobby { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); pointer-events: auto;
+    background: rgba(15,17,34,.85); border-radius: 16px; padding: 14px 18px; text-align: center; width: min(560px, 94vw); }
+  #lobby .t { font-size: 13px; color: #a9acc9; margin-bottom: 10px; }
+  #lobby .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #lobby button { padding: 10px 16px; font-weight: 700; background: #2d3158; font-size: 15px; }
+  #lobby button:hover { background: #3a3f70; }
+  #lobby #startBtn { background: linear-gradient(90deg, #40c057, #20c997); }
+  #lobby #startBtn:disabled { background: #2d3158; color: #777; cursor: default; }
+  #invite { margin-top: 10px; font-size: 13px; color: #8a8db0; }
+  #invite b { color: #ffd43b; user-select: text; -webkit-user-select: text; }
+  #dashbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 160px; height: 6px;
+    background: rgba(255,255,255,.1); border-radius: 3px; overflow: hidden; }
+  #dashbar div { height: 100%; width: 100%; background: #4dabff; }
+  #mute { position: absolute; bottom: 14px; right: 14px; pointer-events: auto; background: rgba(15,17,34,.75);
+    width: 40px; height: 40px; font-size: 18px; }
+  #stick { position: fixed; width: 110px; height: 110px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.05); display: none; pointer-events: none; transform: translate(-50%,-50%); }
+  #stick div { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  #dashBtn { position: fixed; right: 26px; bottom: 80px; width: 90px; height: 90px; border-radius: 50%;
+    background: rgba(77,171,255,.3); border: 2px solid rgba(77,171,255,.7); display: none; align-items: center;
+    justify-content: center; font-weight: 800; letter-spacing: 1px; pointer-events: none; }
+  body.touch #dashBtn { display: flex; }
+  body.touch #lobby { bottom: auto; top: 60px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="join" class="overlay">
+  <div class="card">
+    <h1>BONK ARENA</h1>
+    <p class="tag">Bonk your friends off the shrinking arena.<br>Last ball rolling scores a point.</p>
+    <input id="name" maxlength="14" placeholder="Your name" autocomplete="off">
+    <div id="colors"></div>
+    <button id="play">PLAY</button>
+    <div class="how">
+      Move: <kbd>WASD</kbd> / <kbd>Arrows</kbd> &nbsp; Dash: <kbd>Space</kbd><br>
+      Phone: drag left side to move, tap right side to dash<br>
+      Power-ups: <b style="color:#ff922b">BIG</b> heavy &amp; huge · <b style="color:#3bc9db">SPEED</b> zoom · <b style="color:#ffd43b">SHOCK</b> blast everyone away
+    </div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="feed"></div>
+  <div id="scores"></div>
+  <div id="center"></div>
+  <div id="lobby" hidden>
+    <div class="t" id="lobbyText">Warm-up — bonk around while friends join</div>
+    <div class="btns">
+      <button id="addBot">+ Add bot</button>
+      <button id="rmBot">− Remove bot</button>
+      <button id="startBtn">Start game ▶</button>
+    </div>
+    <div id="invite"></div>
+  </div>
+  <div id="dashbar"><div></div></div>
+  <button id="mute" title="Sound (M)">🔊</button>
+</div>
+<div id="stick"><div></div></div>
+<div id="dashBtn">DASH</div>
+
+<script src="client.js"></script>
+</body>
+</html>
