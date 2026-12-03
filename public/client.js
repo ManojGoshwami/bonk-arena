@@ -85,7 +85,7 @@ const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
 function connect(name, color) {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => { connected = true; send({ t: 'join', name, color }); };
+  ws.onopen = () => { connected = true; send({ t: 'join', game: 'bonk', name, color }); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 's') onState(m);
@@ -240,7 +240,8 @@ function updateHud(s) {
 // invite link
 fetch('/info').then(r => r.json()).then(info => {
   const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
-  const urls = local ? info.ips.map(ip => 'http://' + ip + ':' + info.port) : [location.origin];
+  const p = location.pathname;
+  const urls = local ? info.ips.map(ip => 'http://' + ip + ':' + info.port + p) : [location.href.split('?')[0]];
   $('invite').innerHTML = urls.length
     ? 'Friends on the same Wi-Fi join at: ' + urls.map(u => '<b>' + esc(u) + '</b>').join(' or ')
     : 'Open more browser tabs to play with yourself, or add bots!';

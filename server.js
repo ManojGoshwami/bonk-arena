@@ -377,12 +377,17 @@ function broadcast() {
 const clients = new Set();
 const clamp = v => Math.max(-1, Math.min(1, Number(v) || 0));
 
-function onConnect(conn) {
+function bonkConnect(conn, firstJoin) {
   let me = null;
   clients.add(conn);
-  conn.onmessage = txt => {
-    let m;
-    try { m = JSON.parse(txt); } catch (e) { return; }
+  conn.onclose = () => {
+    clients.delete(conn);
+    if (!me) return;
+    players.delete(me.id);
+    feed(me.name + ' left');
+    if (!list().some(p => !p.bot)) { for (const p of list()) players.delete(p.id); toLobby(); }
+  };
+  const handle = m => {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'join' && !me) {
       if (players.size >= MAX_PLAYERS) {
@@ -410,14 +415,204 @@ function onConnect(conn) {
       if (bot) { players.delete(bot.id); feed(bot.name + ' (bot) left'); }
     }
   };
-  conn.onclose = () => {
-    clients.delete(conn);
-    if (!me) return;
-    players.delete(me.id);
-    feed(me.name + ' left');
-    if (!list().some(p => !p.bot)) { for (const p of list()) players.delete(p.id); toLobby(); }
+  handle(firstJoin);
+  return handle;
+}
+
+// dispatch a new socket to the game its first join message names
+function onConnect(conn) {
+  let handler = null;
+  conn.onmessage = txt => {
+    let m;
+    try { m = JSON.parse(txt); } catch (e) { return; }
+    if (!handler) {
+      if (!m || m.t !== 'join') return;
+      handler = m.game === 'raja' ? rajaConnect(conn, m) : bonkConnect(conn, m);
+      return;
+    }
+    handler(m);
   };
 }
+
+// ================================================================
+// RAJA MANTRI CHOR SIPAHI  —  a second, turn-based party game
+// ================================================================
+const RAJA = (() => {
+  const ROLES = {
+    raja:   { name: 'Raja',   emoji: '👑', pts: 1000 },
+    mantri: { name: 'Mantri', emoji: '🧔', pts: 800 },
+    sipahi: { name: 'Sipahi', emoji: '👮', pts: 500 },
+    chor:   { name: 'Chor',   emoji: '🥷', pts: 0 },
+  };
+  const BOTS = ['Raju', 'Chintu', 'Bablu', 'Golu', 'Pinky', 'Sonu', 'Guddu', 'Rani'];
+  const MAX = 4, MAX_ROUNDS = 8;
+  const clients = new Set();
+  const players = new Map();      // id -> player
+  let nextRid = 1;
+  let events = [];
+  const G = { phase: 'lobby', timer: 0, round: 0, maxRounds: MAX_ROUNDS, result: null };
+  const plist = () => [...players.values()];
+  const feed = s => events.push({ k: 'feed', s });
+
+  function freeColor(pref) {
+    const used = new Set(plist().map(p => p.color));
+    if (pref && COLORS.includes(pref) && !used.has(pref)) return pref;
+    return COLORS.find(c => !used.has(c)) || COLORS[0];
+  }
+  function make(name, color, bot) {
+    const p = { id: nextRid++, name, color: freeColor(color), bot, score: 0, role: null, connected: !bot, botTimer: 0 };
+    players.set(p.id, p);
+    return p;
+  }
+  function addBot() {
+    const used = new Set(plist().map(p => p.name));
+    const name = BOTS.find(n => !used.has(n)) || 'Bot' + nextRid;
+    make(name, null, true);
+    feed(name + ' (bot) joined');
+  }
+  function toLobby() {
+    G.phase = 'lobby'; G.round = 0; G.timer = 0; G.result = null;
+    for (const p of plist()) { p.role = null; p.score = 0; }
+    // drop disconnected players when back in the lobby
+    for (const p of plist()) if (!p.connected && p.wasHuman) players.delete(p.id);
+  }
+  function startGame() {
+    while (players.size < MAX) addBot();
+    for (const p of plist()) p.score = 0;
+    G.round = 0;
+    feed('Game on! ' + MAX_ROUNDS + ' rounds — highest score wins');
+    startRound();
+  }
+  function startRound() {
+    G.round++;
+    G.result = null;
+    const ps = plist();
+    const roles = ['raja', 'mantri', 'sipahi', 'chor'].sort(() => Math.random() - 0.5);
+    ps.forEach((p, i) => { p.role = roles[i]; });
+    G.phase = 'reveal'; G.timer = 3.2;
+    events.push({ k: 'deal' });
+  }
+  const byRole = r => plist().find(p => p.role === r);
+  function beginGuess() {
+    G.phase = 'guess'; G.timer = 16;
+    const s = byRole('sipahi');
+    if (s && s.bot) s.botTimer = 1.6 + Math.random() * 1.8;
+  }
+  function resolve(guessId) {
+    const sipahi = byRole('sipahi'), chor = byRole('chor');
+    const correct = guessId === chor.id;
+    for (const p of plist()) p.round = ROLES[p.role].pts;
+    if (correct) { sipahi.round = ROLES.sipahi.pts; chor.round = 0; }
+    else { sipahi.round = 0; chor.round = ROLES.sipahi.pts; }
+    for (const p of plist()) p.score += p.round;
+    G.result = { guessId, chorId: chor.id, sipahiId: sipahi.id, correct };
+    G.phase = 'result'; G.timer = 5.5;
+    feed(correct ? sipahi.name + ' caught the Chor! 🎉' : (byRole('chor').name + ' fooled the Sipahi! 😈'));
+  }
+  function endOrNext() {
+    if (G.round >= G.maxRounds) {
+      const win = plist().slice().sort((a, b) => b.score - a.score)[0];
+      G.phase = 'gameOver'; G.timer = 9; G.winnerId = win ? win.id : 0;
+      events.push({ k: 'champ' });
+      if (win) feed('🏆 ' + win.name + ' wins with ' + win.score + '!');
+    } else startRound();
+  }
+
+  function update(dt) {
+    if (G.phase === 'reveal') {
+      G.timer -= dt;
+      if (G.timer <= 0) beginGuess();
+    } else if (G.phase === 'guess') {
+      G.timer -= dt;
+      const s = byRole('sipahi');
+      if (s && s.bot && s.role === 'sipahi') {
+        s.botTimer -= dt;
+        if (s.botTimer <= 0) {
+          const cand = plist().filter(p => p.role !== 'raja' && p.id !== s.id);
+          resolve(cand[Math.floor(Math.random() * cand.length)].id);
+          return;
+        }
+      }
+      if (G.timer <= 0) {           // timed out: random guess
+        const cand = plist().filter(p => p.role !== 'raja' && p.role !== 'sipahi');
+        resolve(cand[Math.floor(Math.random() * cand.length)].id);
+      }
+    } else if (G.phase === 'result') {
+      G.timer -= dt;
+      if (G.timer <= 0) endOrNext();
+    } else if (G.phase === 'gameOver') {
+      G.timer -= dt;
+      if (G.timer <= 0) toLobby();
+    }
+  }
+
+  function stateFor(myId) {
+    const reveal = G.phase === 'result' || G.phase === 'gameOver';
+    const guessing = G.phase === 'guess';
+    const ps = plist().map(p => {
+      const showRole = reveal || p.id === myId || p.role === 'raja' || (guessing && p.role === 'sipahi');
+      return {
+        id: p.id, name: p.name, color: p.color, bot: p.bot ? 1 : 0, conn: p.connected ? 1 : 0,
+        score: p.score, role: showRole ? p.role : null,
+        cand: guessing && p.role !== 'raja' && p.role !== 'sipahi' ? 1 : 0,
+        round: reveal ? (p.round || 0) : undefined,
+      };
+    });
+    const me = players.get(myId);
+    return JSON.stringify({
+      t: 's', game: 'raja', ph: G.phase, tm: Math.ceil(G.timer), round: G.round, maxRounds: G.maxRounds,
+      youRole: me ? me.role : null, youSipahi: me && me.role === 'sipahi' && guessing ? 1 : 0,
+      players: ps, result: G.result, winnerId: G.winnerId || 0, e: events,
+    });
+  }
+  function broadcast() {
+    for (const c of clients) { if (c._raId) c.send(stateFor(c._raId)); }
+    events = [];
+  }
+
+  function rajaConnect(conn, firstJoin) {
+    let me = null;
+    clients.add(conn);
+    conn.onclose = () => {
+      clients.delete(conn);
+      if (!me) return;
+      if (G.phase === 'lobby') { players.delete(me.id); feed(me.name + ' left'); }
+      else { me.connected = false; me.bot = true; me.wasHuman = true; feed(me.name + ' left — a bot takes over'); }
+      if (!plist().some(p => p.connected)) { players.clear(); toLobby(); }
+    };
+    const handle = m => {
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'join' && !me) {
+        if (players.size >= MAX) {
+          const bot = G.phase === 'lobby' && plist().reverse().find(p => p.bot);
+          if (!bot) return conn.send(JSON.stringify({ t: 'full' }));
+          players.delete(bot.id);
+        }
+        const name = String(m.name || '').replace(/[<>]/g, '').trim().slice(0, 14) || 'Player' + nextRid;
+        me = make(name, m.color, false);
+        conn._raId = me.id;
+        conn.send(JSON.stringify({ t: 'welcome', id: me.id, maxRounds: MAX_ROUNDS }));
+        feed(name + ' joined');
+        return;
+      }
+      if (!me) return;
+      if (m.t === 'start' && G.phase === 'lobby' && players.size >= 1) startGame();
+      else if (m.t === 'addbot' && G.phase === 'lobby' && players.size < MAX) addBot();
+      else if (m.t === 'rmbot' && G.phase === 'lobby') {
+        const bot = plist().reverse().find(p => p.bot);
+        if (bot) { players.delete(bot.id); feed(bot.name + ' (bot) left'); }
+      } else if (m.t === 'guess' && G.phase === 'guess' && me.role === 'sipahi') {
+        const target = players.get(m.id);
+        if (target && target.role !== 'raja' && target.id !== me.id) resolve(target.id);
+      }
+    };
+    handle(firstJoin);
+    return handle;
+  }
+
+  return { update, broadcast, rajaConnect };
+})();
+const rajaConnect = RAJA.rajaConnect;
 
 // fixed-timestep loop (setInterval alone is jittery on Windows)
 let last = process.hrtime.bigint(), acc = 0, tickN = 0;
@@ -428,13 +623,14 @@ setInterval(() => {
   if (acc > 0.25) acc = 0.25;
   while (acc >= DT) {
     tick();
+    RAJA.update(DT);
     acc -= DT;
-    if (++tickN % 2 === 0) broadcast();
+    if (++tickN % 2 === 0) { broadcast(); RAJA.broadcast(); }
   }
 }, 4);
 
 server.listen(PORT, () => {
-  console.log('\n  BONK ARENA is running!\n');
+  console.log('\n  GAME ARCADE is running!  (Bonk Arena + Raja Mantri)\n');
   console.log('  On this computer:   http://localhost:' + PORT);
   for (const ip of lanIPs()) console.log('  Friends on Wi-Fi:   http://' + ip + ':' + PORT);
   console.log('\n  Press Ctrl+C to stop.\n');

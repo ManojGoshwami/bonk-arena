@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Raja Mantri Chor Sipahi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #2b2d42; --soft: #6c6f93; --purple: #9b6bff; --pink: #ff8fbf; --gold: #ffc93c; }
+  html, body { margin: 0; min-height: 100%; color: var(--ink); overflow-x: hidden;
+    font-family: 'Fredoka', 'Segoe UI', system-ui, sans-serif; user-select: none; -webkit-user-select: none;
+    background: linear-gradient(140deg, #fff3cf 0%, #ffd9b0 45%, #f3c9ff 100%); }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; }
+  .blob { position: fixed; border-radius: 50%; opacity: .45; z-index: 0; box-shadow: inset -10px -10px 0 rgba(0,0,0,.08); animation: float 7s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-20px); } }
+  @keyframes bob { 50% { transform: translateY(-7px); } }
+
+  /* join screen */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(255,235,200,.8), rgba(243,201,255,.8)); backdrop-filter: blur(6px); padding: 16px; }
+  .card { position: relative; width: min(440px, 94vw); padding: 32px 28px 24px; border-radius: 30px; background: #fff; text-align: center;
+    box-shadow: 0 24px 60px rgba(120,90,180,.3), 0 0 0 6px rgba(255,255,255,.6); }
+  .back { position: absolute; top: 14px; left: 16px; color: var(--soft); text-decoration: none; font-weight: 600; font-size: 14px; }
+  h1 { margin: 6px 0 2px; font-size: clamp(30px, 7vw, 42px); font-weight: 700; line-height: 1.05; }
+  h1 span { display: inline-block; animation: bob 1.8s ease-in-out infinite; }
+  .tag { margin: 6px 0 18px; color: var(--soft); font-size: 15px; font-weight: 500; }
+  input { width: 100%; padding: 14px 16px; border-radius: 16px; border: 3px solid #eee3d0; background: #fffdf8;
+    color: var(--ink); font: inherit; font-size: 18px; outline: none; text-align: center; }
+  input:focus { border-color: var(--purple); }
+  #colors { display: flex; justify-content: center; gap: 10px; margin: 16px 0 20px; flex-wrap: wrap; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; cursor: pointer; transition: transform .15s;
+    box-shadow: inset -4px -4px 0 rgba(0,0,0,.15), 0 0 0 3px #fff, 0 0 0 5px transparent; }
+  .sw:hover { transform: scale(1.1); }
+  .sw.on { transform: scale(1.2); box-shadow: inset -4px -4px 0 rgba(0,0,0,.15), 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+  #play { width: 100%; padding: 15px; font-size: 23px; font-weight: 700; letter-spacing: 2px; color: #fff;
+    background: linear-gradient(90deg, #9b6bff, #ff8fbf); box-shadow: 0 6px 0 #7a4fd6; transition: transform .08s, box-shadow .08s; }
+  #play:active { transform: translateY(4px); box-shadow: 0 2px 0 #7a4fd6; }
+  .rules { margin-top: 18px; font-size: 13.5px; color: var(--soft); line-height: 1.7; text-align: left; background: #faf7ff; border-radius: 14px; padding: 12px 14px; }
+  .rules b { color: var(--ink); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 99px; color: #fff; font-weight: 600; font-size: 12px; }
+
+  /* top bar */
+  #bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px; }
+  #bar a { color: var(--soft); text-decoration: none; font-weight: 600; font-size: 14px; }
+  #round { font-weight: 700; font-size: 17px; }
+  #timer { font-weight: 700; font-size: 16px; background: #fff; border-radius: 99px; padding: 5px 14px; min-width: 54px; text-align: center;
+    box-shadow: 0 6px 16px rgba(120,90,180,.2); }
+  #timer.low { color: #e8457a; }
+  #mute { background: #fff; width: 40px; height: 40px; font-size: 18px; box-shadow: 0 6px 16px rgba(120,90,180,.2); }
+
+  /* main */
+  #main { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 16px 20px; }
+  #banner { min-height: 40px; text-align: center; font-size: clamp(20px, 4.5vw, 30px); font-weight: 700; margin: 4px 0 10px;
+    text-shadow: 2px 2px 0 #fff, -2px 2px 0 #fff, 2px -2px 0 #fff, -2px -2px 0 #fff; }
+  .pop { animation: pop .4s cubic-bezier(.3,1.8,.6,1); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+  #seats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; width: 100%; max-width: 620px; }
+  .seat { background: #fff; border-radius: 22px; padding: 16px 12px 14px; text-align: center; position: relative;
+    box-shadow: 0 12px 28px rgba(120,90,180,.18); transition: transform .15s, box-shadow .15s; }
+  .seat.me { box-shadow: 0 12px 28px rgba(120,90,180,.28), 0 0 0 3px var(--purple); }
+  .seat.pick { cursor: pointer; }
+  .seat.pick:hover { transform: translateY(-5px); box-shadow: 0 18px 34px rgba(120,90,180,.3), 0 0 0 3px #ff8fbf; }
+  .seat.dim { opacity: .5; }
+  .seat.win { animation: winpulse 1s ease-in-out infinite; }
+  @keyframes winpulse { 50% { box-shadow: 0 12px 28px rgba(255,180,0,.5), 0 0 0 4px var(--gold); } }
+  .ava { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 700; color: #fff; box-shadow: inset -5px -5px 0 rgba(0,0,0,.15); }
+  .pname { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pscore { color: var(--soft); font-size: 13px; font-weight: 600; margin-top: 1px; }
+  .botlab { font-size: 10px; color: var(--soft); background: #f0ecff; border-radius: 6px; padding: 0 5px; font-weight: 600; }
+  .rolecard { margin-top: 10px; height: 74px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #efe7ff, #ffe7f3); font-weight: 700; transition: transform .3s; }
+  .rolecard .rc-emoji { font-size: 30px; line-height: 1; }
+  .rolecard .rc-name { font-size: 13px; margin-top: 2px; }
+  .rolecard.hidden-card { background: repeating-linear-gradient(45deg, #b79bff, #b79bff 10px, #a98cf5 10px, #a98cf5 20px); color: #fff; }
+  .rolecard.hidden-card .rc-emoji { font-size: 34px; }
+  .gain { position: absolute; top: 8px; right: 10px; font-weight: 700; font-size: 15px; color: #1ea96a; animation: pop .4s; }
+  .gain.zero { color: #c0415f; }
+  .pickbtn { margin-top: 10px; width: 100%; padding: 9px; font-weight: 700; color: #fff; font-size: 14px;
+    background: linear-gradient(90deg, #ff6aa0, #ff9a3c); box-shadow: 0 4px 0 #d8406f; }
+  .pickbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #d8406f; }
+
+  /* your role banner */
+  #youcard { margin-top: 18px; width: 100%; max-width: 420px; border-radius: 20px; padding: 14px 18px; text-align: center; color: #fff;
+    font-weight: 700; box-shadow: 0 12px 28px rgba(120,90,180,.25); display: none; }
+  #youcard .yc-emoji { font-size: 34px; }
+  #youcard .yc-role { font-size: 24px; letter-spacing: 1px; }
+  #youcard .yc-hint { font-size: 14px; font-weight: 500; opacity: .95; margin-top: 2px; }
+
+  /* lobby */
+  #lobby { margin-top: 18px; width: 100%; max-width: 480px; background: #fff; border-radius: 20px; padding: 16px 18px; text-align: center;
+    box-shadow: 0 12px 28px rgba(120,90,180,.18); }
+  #lobby .lt { color: var(--soft); font-size: 15px; margin-bottom: 12px; font-weight: 500; }
+  #lobby .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #lobby button { padding: 11px 18px; font-weight: 600; font-size: 16px; color: var(--ink); background: #f0ecff; box-shadow: 0 4px 0 #ddd3ff; }
+  #lobby button:active { transform: translateY(3px); box-shadow: 0 1px 0 #ddd3ff; }
+  #lobby #startBtn { color: #fff; background: linear-gradient(90deg, #9b6bff, #ff8fbf); box-shadow: 0 4px 0 #7a4fd6; }
+  #lobby #startBtn:disabled { background: #e7e2f5; color: #b0abc8; box-shadow: 0 4px 0 #ddd3ff; cursor: default; }
+  #invite { margin-top: 12px; font-size: 14px; color: var(--soft); }
+  #invite b { color: #8a4fd6; user-select: text; -webkit-user-select: text; }
+
+  #feed { position: fixed; left: 14px; bottom: 14px; z-index: 3; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+  #feed div { background: rgba(255,255,255,.92); padding: 6px 12px; border-radius: 12px; box-shadow: 0 6px 16px rgba(120,90,180,.18);
+    animation: slidein .3s; transition: opacity .5s; }
+  @keyframes slidein { from { transform: translateX(-20px); opacity: 0; } }
+  .confetti { position: fixed; top: -10px; width: 10px; height: 14px; z-index: 20; pointer-events: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="blob" style="width:120px;height:120px;background:#ff8fbf;top:10%;left:5%"></div>
+  <div class="blob" style="width:90px;height:90px;background:#9b6bff;top:20%;right:7%;animation-delay:1s"></div>
+  <div class="blob" style="width:80px;height:80px;background:#ffc93c;bottom:12%;right:12%;animation-delay:2s"></div>
+
+  <div id="join" class="overlay">
+    <div class="card">
+      <a class="back" href="index.html">← Games</a>
+      <h1 id="logo"></h1>
+      <p class="tag">Chor • Sipahi • Raja • Mantri — the classic guessing game</p>
+      <input id="name" maxlength="14" placeholder="Your name" autocomplete="off">
+      <div id="colors"></div>
+      <button id="play">PLAY</button>
+      <div class="rules">
+        Four players get a secret role each round:<br>
+        <span class="chip" style="background:#ffb400">👑 Raja 1000</span>
+        <span class="chip" style="background:#6c8cff">🧔 Mantri 800</span>
+        <span class="chip" style="background:#2fb0a0">👮 Sipahi 500</span>
+        <span class="chip" style="background:#e8457a">🥷 Chor 0</span><br>
+        The <b>Sipahi</b> must guess who the <b>Chor</b> is. Guess right and you keep your points; guess wrong and the Chor steals them! Highest total after all rounds wins.
+      </div>
+    </div>
+  </div>
+
+  <div id="game" hidden>
+    <div id="bar">
+      <a href="index.html">← Games</a>
+      <div id="round"></div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <div id="timer"></div>
+        <button id="mute" title="Sound (M)">🔊</button>
+      </div>
+    </div>
+    <div id="main">
+      <div id="banner"></div>
+      <div id="seats"></div>
+      <div id="youcard"></div>
+      <div id="lobby" hidden>
+        <div class="lt" id="lobbyText"></div>
+        <div class="btns">
+          <button id="addBot">🤖 Add bot</button>
+          <button id="rmBot">➖ Remove bot</button>
+          <button id="startBtn">Start game ▶</button>
+        </div>
+        <div id="invite"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="feed"></div>
+  <script src="raja.js"></script>
+</body>
+</html>

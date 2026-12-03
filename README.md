@@ -1,6 +1,9 @@
-# BONK ARENA
+# Game Arcade
 
-A browser party game for 1–8 players. Bonk your friends off a shrinking arena — last ball rolling scores a point, first to 5 wins.
+Two browser party games you can play with friends on the same Wi-Fi — no installs for players, just a link. Pick a game from the home page:
+
+- **Bonk Arena** (2–8 players) — bump friends off a shrinking arena; last ball rolling scores a point, first to 5 wins.
+- **Raja Mantri Chor Sipahi** (4 players) — the classic Indian guessing game; the Sipahi hunts the hidden Chor.
 
 ## Run it
 
@@ -12,27 +15,36 @@ node server.js
 
 Or on Windows, double-click `start.bat`.
 
-- Open **http://localhost:3000**
-- Friends on the same Wi-Fi open the LAN address printed in the console (also shown in the game lobby). Allow Node.js through the firewall if Windows asks.
+- Open **http://localhost:3000** and choose a game.
+- Friends on the same Wi-Fi open the LAN address printed in the console (also shown in each game's lobby). Everyone must open the **same** game to play together. Allow Node.js through the firewall if Windows asks.
 
-## How to play
+## Bonk Arena
 
 | Action | Mouse | Keyboard | Phone |
 | --- | --- | --- | --- |
 | Move | Ball rolls toward the cursor | WASD / Arrow keys | Drag on the left side |
 | Dash | Left click | Space | Tap the right side |
-| Start game (lobby) | Enter | Start button |
-| Mute | M | 🔊 button |
+| Start game (lobby) | — | Enter | Start button |
+| Mute | — | M | 🔊 button |
 
-**Power-ups**
-- **BIG** — huge and heavy, hard to push
-- **SPEED** — faster movement
-- **SHOCK** — blasts nearby players away
+**Power-ups:** **BIG** (huge & heavy), **SPEED** (faster), **SHOCK** (blasts nearby players away). Short on players? Add bots from the lobby.
 
-Short on players? Add bots from the lobby.
+## Raja Mantri Chor Sipahi
+
+Four players each get a secret role every round. Empty seats fill with bots, so you can start with any number of people.
+
+| Role | Points |
+| --- | --- |
+| 👑 Raja | 1000 |
+| 🧔 Mantri | 800 |
+| 👮 Sipahi | 500 if the guess is right, else 0 |
+| 🥷 Chor | 0 if caught, else steals the Sipahi's 500 |
+
+The Raja is revealed; the Sipahi must tap whichever remaining player they think is the Chor. Highest total after 8 rounds wins.
 
 ## Files
 
-- `server.js` — HTTP + WebSocket server and authoritative game simulation
-- `public/index.html` — page and UI
-- `public/client.js` — rendering, input, sound
+- `server.js` — HTTP + WebSocket server hosting both games
+- `public/index.html` — game chooser (home page)
+- `public/bonk.html`, `public/client.js` — Bonk Arena
+- `public/raja.html`, `public/raja.js` — Raja Mantri Chor Sipahi

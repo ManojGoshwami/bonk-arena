@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BONK ARENA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #2b2d42; --soft: #6c6f93; --pink: #ff5d8f; --blue: #4dabff; --yellow: #ffc93c; --green: #3ddc84; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe9ff; color: var(--ink);
+    font-family: 'Fredoka', 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas { display: block; cursor: crosshair; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; }
+
+  /* ---------- join screen ---------- */
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10;
+    background: linear-gradient(135deg, rgba(255,214,240,.75), rgba(191,233,255,.75)); backdrop-filter: blur(6px); }
+  .card { position: relative; width: min(440px, 92vw); padding: 34px 30px 26px; border-radius: 30px; background: #fff;
+    box-shadow: 0 24px 60px rgba(90,80,160,.25), 0 0 0 6px rgba(255,255,255,.6); text-align: center; }
+  h1 { margin: 0 0 6px; font-size: 54px; font-weight: 700; line-height: 1; letter-spacing: 1px; }
+  h1 span { display: inline-block; animation: bob 1.6s ease-in-out infinite; text-shadow: 0 4px 0 rgba(43,45,66,.12); }
+  @keyframes bob { 50% { transform: translateY(-7px); } }
+  .tag { margin: 6px 0 22px; color: var(--soft); font-size: 16px; font-weight: 500; }
+  .deco { position: absolute; border-radius: 50%; box-shadow: inset -6px -6px 0 rgba(0,0,0,.12); animation: bob 2.2s ease-in-out infinite; }
+  input { width: 100%; padding: 14px 16px; border-radius: 16px; border: 3px solid #e4e6f5; background: #f7f8ff;
+    color: var(--ink); font: inherit; font-size: 18px; outline: none; text-align: center; transition: border-color .15s; }
+  input:focus { border-color: var(--blue); background: #fff; }
+  #colors { display: flex; justify-content: center; gap: 10px; margin: 18px 0 22px; flex-wrap: wrap; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; cursor: pointer; transition: transform .15s;
+    box-shadow: inset -4px -4px 0 rgba(0,0,0,.15), 0 0 0 3px #fff, 0 0 0 5px transparent; }
+  .sw:hover { transform: scale(1.1); }
+  .sw.on { transform: scale(1.2); box-shadow: inset -4px -4px 0 rgba(0,0,0,.15), 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+  #play { width: 100%; padding: 15px; font-size: 24px; font-weight: 700; letter-spacing: 3px; color: #fff;
+    background: linear-gradient(90deg, #ff5d8f, #ff9a3c); box-shadow: 0 6px 0 #d8406f, 0 12px 24px rgba(255,93,143,.35);
+    transition: transform .08s, box-shadow .08s; }
+  #play:hover { filter: brightness(1.06); }
+  #play:active { transform: translateY(4px); box-shadow: 0 2px 0 #d8406f, 0 6px 14px rgba(255,93,143,.3); }
+  .how { margin-top: 22px; font-size: 14px; color: var(--soft); line-height: 1.9; }
+  kbd { background: #eef0ff; border-radius: 7px; padding: 2px 8px; font-family: inherit; color: var(--ink);
+    font-size: 13px; box-shadow: 0 2px 0 #d5d8f0; }
+  .chip { display: inline-block; padding: 1px 9px; border-radius: 99px; color: #fff; font-weight: 600; font-size: 12px; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .panel { background: rgba(255,255,255,.88); border-radius: 20px; box-shadow: 0 10px 30px rgba(90,80,160,.18); backdrop-filter: blur(6px); }
+  #scores { position: absolute; top: 14px; right: 14px; min-width: 210px; padding: 12px 14px; font-size: 15px; }
+  #scores .row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 10px; }
+  #scores .row.mine { background: #f0f3ff; }
+  #scores .row.out { opacity: .35; }
+  #scores .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; box-shadow: inset -3px -3px 0 rgba(0,0,0,.15); }
+  #scores .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 115px; font-weight: 500; }
+  #scores .me { font-weight: 700; }
+  #scores .pips { display: flex; gap: 3px; }
+  #scores .pip { width: 9px; height: 9px; border-radius: 50%; background: #e4e6f5; }
+  #scores .bot { font-size: 10px; color: var(--soft); background: #eef0ff; border-radius: 6px; padding: 1px 5px; font-weight: 600; }
+  #scores .title { font-size: 12px; letter-spacing: 1.5px; color: var(--soft); margin: 0 6px 4px; font-weight: 600; }
+  #feed { position: absolute; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 500; }
+  #feed div { background: rgba(255,255,255,.9); padding: 7px 14px; border-radius: 14px; box-shadow: 0 6px 16px rgba(90,80,160,.15);
+    animation: fin .3s cubic-bezier(.3,1.6,.6,1); transition: opacity .5s; }
+  @keyframes fin { from { transform: translateX(-30px) scale(.8); opacity: 0; } }
+  #center { position: absolute; left: 0; right: 0; top: 16%; text-align: center; font-weight: 700; }
+  #center > div { --o: #fff; text-shadow: 3px 3px 0 var(--o), -3px 3px 0 var(--o), 3px -3px 0 var(--o), -3px -3px 0 var(--o),
+    0 3px 0 var(--o), 0 -3px 0 var(--o), 3px 0 0 var(--o), -3px 0 0 var(--o), 0 10px 20px rgba(90,80,160,.35); }
+  #center .big { font-size: clamp(56px, 12vw, 130px); line-height: 1; }
+  #center .mid { font-size: clamp(30px, 5.5vw, 54px); }
+  #center .small { font-size: 20px; font-weight: 600; color: var(--ink); margin-top: 6px; }
+  .pop { animation: pop .4s cubic-bezier(.3,1.8,.6,1); }
+  @keyframes pop { from { transform: scale(.3) rotate(-8deg); opacity: 0; } }
+  #lobby { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); pointer-events: auto;
+    padding: 16px 20px; text-align: center; width: min(580px, 94vw); }
+  #lobby .t { font-size: 15px; color: var(--soft); margin-bottom: 12px; font-weight: 500; }
+  #lobby .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #lobby button { padding: 11px 18px; font-weight: 600; font-size: 16px; color: var(--ink); background: #eef0ff;
+    box-shadow: 0 4px 0 #d5d8f0; transition: transform .08s, box-shadow .08s; }
+  #lobby button:hover { background: #e3e7ff; }
+  #lobby button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d5d8f0; }
+  #lobby #startBtn { color: #fff; background: linear-gradient(90deg, #3ddc84, #22c7b8); box-shadow: 0 4px 0 #1ea96a; }
+  #lobby #startBtn:disabled { background: #e4e6f5; color: #a5a8c8; box-shadow: 0 4px 0 #d5d8f0; cursor: default; }
+  #invite { margin-top: 12px; font-size: 14px; color: var(--soft); }
+  #invite b { color: #e8457a; user-select: text; -webkit-user-select: text; }
+  #dashbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 180px; height: 8px;
+    background: rgba(255,255,255,.7); border-radius: 4px; overflow: hidden; box-shadow: 0 2px 8px rgba(90,80,160,.15); }
+  #dashbar div { height: 100%; width: 100%; background: linear-gradient(90deg, #4dabff, #b06bff); border-radius: 4px; }
+  #mute { position: absolute; bottom: 14px; right: 14px; pointer-events: auto; width: 46px; height: 46px; font-size: 20px; }
+  #stick { position: fixed; width: 110px; height: 110px; border-radius: 50%; border: 3px solid rgba(255,255,255,.9);
+    background: rgba(255,255,255,.3); display: none; pointer-events: none; transform: translate(-50%,-50%); }
+  #stick div { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #fff;
+    box-shadow: 0 4px 10px rgba(90,80,160,.3); }
+  #dashBtn { position: fixed; right: 26px; bottom: 80px; width: 92px; height: 92px; border-radius: 50%; color: #fff;
+    background: linear-gradient(135deg, #4dabff, #b06bff); box-shadow: 0 6px 0 #6a5acd; display: none; align-items: center;
+    justify-content: center; font-weight: 700; letter-spacing: 1px; pointer-events: none; }
+  body.touch #dashBtn { display: flex; }
+  body.touch #lobby { bottom: auto; top: 60px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="join" class="overlay">
+  <div class="card">
+    <a href="index.html" style="position:absolute;top:14px;left:16px;color:#6c6f93;text-decoration:none;font-weight:600;font-size:14px;z-index:2">← Games</a>
+    <div class="deco" style="width:46px;height:46px;background:#ff5d8f;top:-18px;left:-14px"></div>
+    <div class="deco" style="width:30px;height:30px;background:#4dabff;top:30px;right:-12px;animation-delay:.5s"></div>
+    <div class="deco" style="width:38px;height:38px;background:#ffc93c;bottom:-14px;right:40px;animation-delay:1s"></div>
+    <h1 id="logo"></h1>
+    <p class="tag">Bonk your friends off the shrinking arena.<br>Last ball rolling scores a point!</p>
+    <input id="name" maxlength="14" placeholder="Your name" autocomplete="off">
+    <div id="colors"></div>
+    <button id="play">PLAY</button>
+    <div class="how">
+      🖱️ <b>Mouse:</b> ball rolls toward your cursor · <kbd>Click</kbd> to dash<br>
+      ⌨️ <b>Keys:</b> <kbd>WASD</kbd> / <kbd>Arrows</kbd> move · <kbd>Space</kbd> dash<br>
+      📱 <b>Phone:</b> drag left side to move · tap right side to dash<br>
+      <span class="chip" style="background:#ff9a3c">BIG</span>
+      <span class="chip" style="background:#22c7d8">SPEED</span>
+      <span class="chip" style="background:#f5b000">SHOCK</span>
+    </div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="feed"></div>
+  <div id="scores" class="panel"></div>
+  <div id="center"></div>
+  <div id="lobby" class="panel" hidden>
+    <div class="t" id="lobbyText">Warm-up — bonk around while friends join</div>
+    <div class="btns">
+      <button id="addBot">🤖 Add bot</button>
+      <button id="rmBot">➖ Remove bot</button>
+      <button id="startBtn">Start game ▶</button>
+    </div>
+    <div id="invite"></div>
+  </div>
+  <div id="dashbar"><div></div></div>
+  <button id="mute" class="panel" title="Sound (M)">🔊</button>
+</div>
+<div id="stick"><div></div></div>
+<div id="dashBtn">DASH</div>
+
+<script src="client.js"></script>
+</body>
+</html>
