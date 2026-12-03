@@ -486,13 +486,26 @@ const RAJA = (() => {
   function startRound() {
     G.round++;
     G.result = null;
-    const ps = plist();
+    // four folded chits, shuffled; players will each grab one
     const roles = ['raja', 'mantri', 'sipahi', 'chor'].sort(() => Math.random() - 0.5);
-    ps.forEach((p, i) => { p.role = roles[i]; });
-    G.phase = 'reveal'; G.timer = 3.2;
-    events.push({ k: 'deal' });
+    G.chits = roles.map((role, i) => ({ i, role, takenBy: null }));
+    for (const p of plist()) { p.role = null; p.chit = -1; p.botTimer = 0.7 + Math.random() * 2.2; }
+    G.phase = 'pick'; G.timer = 15;
+    events.push({ k: 'shuffle' });
   }
   const byRole = r => plist().find(p => p.role === r);
+  function claimChit(p, i) {
+    if (!p || p.role || G.phase !== 'pick') return;
+    const c = G.chits[i];
+    if (!c || c.takenBy !== null) return;
+    c.takenBy = p.id; p.role = c.role; p.chit = i;
+    events.push({ k: 'pick', id: p.id });
+    if (plist().every(q => q.role)) beginReveal();
+  }
+  function beginReveal() {
+    G.phase = 'reveal'; G.timer = 2.8;
+    events.push({ k: 'deal' });
+  }
   function beginGuess() {
     G.phase = 'guess'; G.timer = 16;
     const s = byRole('sipahi');
@@ -519,7 +532,26 @@ const RAJA = (() => {
   }
 
   function update(dt) {
-    if (G.phase === 'reveal') {
+    if (G.phase === 'pick') {
+      G.timer -= dt;
+      for (const p of plist()) {
+        if (p.role || G.phase !== 'pick') continue;
+        if (p.bot) {
+          p.botTimer -= dt;
+          if (p.botTimer <= 0) {
+            const free = G.chits.filter(c => c.takenBy === null);
+            if (free.length) claimChit(p, free[Math.floor(Math.random() * free.length)].i);
+          }
+        }
+      }
+      if (G.phase === 'pick' && G.timer <= 0) {   // time up: hand out the rest
+        for (const p of plist()) {
+          if (p.role) continue;
+          const free = G.chits.filter(c => c.takenBy === null);
+          if (free.length) claimChit(p, free[0].i);
+        }
+      }
+    } else if (G.phase === 'reveal') {
       G.timer -= dt;
       if (G.timer <= 0) beginGuess();
     } else if (G.phase === 'guess') {
@@ -553,15 +585,21 @@ const RAJA = (() => {
       const showRole = reveal || p.id === myId || p.role === 'raja' || (guessing && p.role === 'sipahi');
       return {
         id: p.id, name: p.name, color: p.color, bot: p.bot ? 1 : 0, conn: p.connected ? 1 : 0,
-        score: p.score, role: showRole ? p.role : null,
+        score: p.score, role: showRole ? p.role : null, picked: p.role ? 1 : 0,
         cand: guessing && p.role !== 'raja' && p.role !== 'sipahi' ? 1 : 0,
         round: reveal ? (p.round || 0) : undefined,
       };
     });
     const me = players.get(myId);
+    const chits = G.phase === 'pick' && G.chits ? G.chits.map(c => ({
+      i: c.i, taken: c.takenBy ? 1 : 0, mine: c.takenBy === myId ? 1 : 0,
+      byColor: c.takenBy ? ((players.get(c.takenBy) || {}).color || '#ccc') : null,
+      role: c.takenBy === myId ? c.role : null,
+    })) : null;
     return JSON.stringify({
       t: 's', game: 'raja', ph: G.phase, tm: Math.ceil(G.timer), round: G.round, maxRounds: G.maxRounds,
       youRole: me ? me.role : null, youSipahi: me && me.role === 'sipahi' && guessing ? 1 : 0,
+      youPicked: me && me.role ? 1 : 0, chits,
       players: ps, result: G.result, winnerId: G.winnerId || 0, e: events,
     });
   }
@@ -601,6 +639,8 @@ const RAJA = (() => {
       else if (m.t === 'rmbot' && G.phase === 'lobby') {
         const bot = plist().reverse().find(p => p.bot);
         if (bot) { players.delete(bot.id); feed(bot.name + ' (bot) left'); }
+      } else if (m.t === 'pickcard' && G.phase === 'pick') {
+        claimChit(me, m.i | 0);
       } else if (m.t === 'guess' && G.phase === 'guess' && me.role === 'sipahi') {
         const target = players.get(m.id);
         if (target && target.role !== 'raja' && target.id !== me.id) resolve(target.id);

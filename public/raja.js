@@ -23,6 +23,7 @@ function tone(f, d, type = 'sine', v = 0.12, f2 = 0, delay = 0) {
 }
 const sfx = {
   deal: () => { tone(500, 0.08, 'square', 0.05); tone(700, 0.08, 'square', 0.05, 0, 0.08); },
+  flip: () => { tone(620, 0.06, 'triangle', 0.06, 900); },
   turn: () => { tone(660, 0.12, 'triangle', 0.08); tone(880, 0.14, 'triangle', 0.07, 0, 0.1); },
   good: () => [660, 880, 1175].forEach((f, i) => tone(f, 0.2, 'triangle', 0.1, 0, i * 0.1)),
   bad: () => tone(300, 0.5, 'sawtooth', 0.1, 90),
@@ -88,7 +89,12 @@ function addFeed(text) {
 // ---------------- render ----------------
 let prevPhase = '', lastBanner = '', lastTick = 99, didConfetti = false;
 function render(s) {
-  for (const e of s.e) { if (e.k === 'feed') addFeed(e.s); else if (e.k === 'deal') sfx.deal(); else if (e.k === 'champ') { sfx.champ(); confetti(); } }
+  for (const e of s.e) {
+    if (e.k === 'feed') addFeed(e.s);
+    else if (e.k === 'deal' || e.k === 'shuffle') sfx.deal();
+    else if (e.k === 'pick') sfx.flip();
+    else if (e.k === 'champ') { sfx.champ(); confetti(); }
+  }
 
   // phase transitions
   if (s.ph !== prevPhase) {
@@ -100,7 +106,7 @@ function render(s) {
 
   // round + timer
   $('round').textContent = s.ph === 'lobby' ? 'Lobby' : 'Round ' + s.round + ' / ' + s.maxRounds;
-  const showTimer = ['reveal', 'guess', 'result', 'gameOver'].includes(s.ph);
+  const showTimer = ['pick', 'reveal', 'guess', 'result', 'gameOver'].includes(s.ph);
   $('timer').style.visibility = showTimer ? 'visible' : 'hidden';
   $('timer').textContent = showTimer ? s.tm + 's' : '';
   $('timer').classList.toggle('low', showTimer && s.tm <= 5);
@@ -109,7 +115,10 @@ function render(s) {
 
   // banner
   let banner = '';
-  if (s.ph === 'reveal') banner = '🃏 Cards dealt! Peek at your role…';
+  if (s.ph === 'pick') {
+    const left = s.players.filter(p => !p.picked).length;
+    banner = s.youPicked ? '🤫 Waiting for others to pick… (' + left + ' left)' : '🃏 Grab a card — your secret role!';
+  } else if (s.ph === 'reveal') banner = '🃏 Cards dealt! Peek at your role…';
   else if (s.ph === 'guess') {
     const sip = s.players.find(p => p.role === 'sipahi');
     banner = s.youSipahi ? '🔎 You are the Sipahi — catch the Chor!'
@@ -123,6 +132,29 @@ function render(s) {
   if (banner !== lastBanner) {
     lastBanner = banner;
     $('banner').innerHTML = banner ? '<span class="pop" style="display:inline-block">' + banner + '</span>' : '';
+  }
+
+  // chit row (card picking)
+  const chitBox = $('chits');
+  if (s.ph === 'pick' && s.chits) {
+    chitBox.style.display = 'flex';
+    chitBox.innerHTML = s.chits.map(c => {
+      if (c.mine && c.role) {
+        const r = ROLE[c.role];
+        return '<div class="chit mine" style="background:linear-gradient(135deg,' + r.color + ',' + r.color + 'cc)">' +
+          '<div class="chit-emoji">' + r.emoji + '</div><div class="chit-lab">' + r.name + '</div></div>';
+      }
+      if (c.taken) {
+        return '<div class="chit taken"><div class="chit-dot" style="background:' + (c.byColor || '#ccc') + '"></div></div>';
+      }
+      const clickable = !s.youPicked;
+      return '<div class="chit back' + (clickable ? ' can' : '') + '" data-i="' + c.i + '"><div class="chit-q">?</div></div>';
+    }).join('');
+    if (!s.youPicked) chitBox.querySelectorAll('[data-i]').forEach(el => {
+      el.onclick = () => send({ t: 'pickcard', i: Number(el.getAttribute('data-i')) });
+    });
+  } else {
+    chitBox.style.display = 'none';
   }
 
   // seats
@@ -141,6 +173,10 @@ function render(s) {
       const r = ROLE[p.role];
       card = '<div class="rolecard" style="background:linear-gradient(135deg,' + r.color + ',' + r.color + 'cc);color:#fff">' +
         '<div class="rc-emoji">' + r.emoji + '</div><div class="rc-name">' + r.name + '</div></div>';
+    } else if (s.ph === 'pick') {
+      card = p.picked
+        ? '<div class="rolecard picked-card"><div class="rc-emoji">✅</div><div class="rc-name">Picked</div></div>'
+        : '<div class="rolecard hidden-card"><div class="rc-emoji">🤔</div><div class="rc-name">Choosing…</div></div>';
     } else {
       card = '<div class="rolecard hidden-card"><div class="rc-emoji">?</div></div>';
     }

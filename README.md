@@ -31,7 +31,7 @@ Or on Windows, double-click `start.bat`.
 
 ## Raja Mantri Chor Sipahi
 
-Four players each get a secret role every round. Empty seats fill with bots, so you can start with any number of people.
+Each round, four folded chits are shuffled and laid face-down — **every player taps one to grab their own secret role**, just like the real game. Empty seats fill with bots, so you can start with any number of people.
 
 | Role | Points |
 | --- | --- |
@@ -40,7 +40,7 @@ Four players each get a secret role every round. Empty seats fill with bots, so 
 | 👮 Sipahi | 500 if the guess is right, else 0 |
 | 🥷 Chor | 0 if caught, else steals the Sipahi's 500 |
 
-The Raja is revealed; the Sipahi must tap whichever remaining player they think is the Chor. Highest total after 8 rounds wins.
+After everyone has picked, the Raja is revealed and the Sipahi must tap whichever remaining player they think is the Chor. Highest total after 8 rounds wins.
 
 ## Files
 
