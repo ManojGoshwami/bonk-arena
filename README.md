@@ -20,20 +20,13 @@ Or on Windows, double-click `start.bat`.
 
 ## Play with someone on another network (free public link)
 
-One-time setup: run `npm install` (installs [localtunnel](https://github.com/localtunnel/localtunnel), used only for sharing — the game server itself still has no dependencies).
-
-Then double-click **`share.bat`** (Windows). It starts the server and opens a free public link with a short, memorable name:
-
-```
-https://khel-time.loca.lt
-```
-
-Share it with anyone, anywhere — no account or sign-up needed. Change the name by editing the `--subdomain khel-time` part of `share.bat`.
+Double-click **`share.bat`** (Windows). It starts the server and opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), then prints a public link like `https://something-random.trycloudflare.com`. Share that link with anyone, anywhere — they just click it and play, with **no reminder page or password**. No account or sign-up needed.
 
 Notes:
 - Keep the window open while playing; closing it stops the link.
-- First-time visitors see a localtunnel reminder page: they type the IP number shown on that page and click **Continue** (once per person every 7 days), then the game loads.
-- If the chosen name is already in use when you start, localtunnel gives a random one instead and prints it — share that address.
+- The link is new each time you run it (quick tunnels are temporary), so resend the current one.
+- `share.bat` needs `tools/cloudflared.exe`. Download it once from the [cloudflared releases](https://github.com/cloudflare/cloudflared/releases/latest) (`cloudflared-windows-amd64.exe`) and save it as `tools/cloudflared.exe`.
+- Want a short, memorable name instead (e.g. `khel-time.loca.lt`)? Run `npm install` then `npx lt --port 3000 --subdomain khel-time` — but localtunnel shows each visitor a one-time reminder page. For a permanent, gate-free link, use Render below.
 
 ## Bonk Arena
 
