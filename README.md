@@ -7,7 +7,7 @@ Two browser party games you can play with friends on the same Wi-Fi — no insta
 
 ## Run it
 
-Requires [Node.js](https://nodejs.org) (no `npm install` needed — zero dependencies).
+Requires [Node.js](https://nodejs.org). The game server itself has zero dependencies — just run it. (`npm install` is only needed for the optional public-link sharing below.)
 
 ```
 node server.js
@@ -20,12 +20,20 @@ Or on Windows, double-click `start.bat`.
 
 ## Play with someone on another network (free public link)
 
-Double-click **`share.bat`** (Windows). It starts the server and opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), then prints a public link like `https://something.trycloudflare.com`. Share that link with anyone, anywhere — no account or sign-up needed.
+One-time setup: run `npm install` (installs [localtunnel](https://github.com/localtunnel/localtunnel), used only for sharing — the game server itself still has no dependencies).
+
+Then double-click **`share.bat`** (Windows). It starts the server and opens a free public link with a short, memorable name:
+
+```
+https://khel-time.loca.lt
+```
+
+Share it with anyone, anywhere — no account or sign-up needed. Change the name by editing the `--subdomain khel-time` part of `share.bat`.
 
 Notes:
 - Keep the window open while playing; closing it stops the link.
-- The link is new each time you run it (quick tunnels are temporary).
-- `share.bat` needs `tools/cloudflared.exe`. Download it once from the [cloudflared releases](https://github.com/cloudflare/cloudflared/releases/latest) (`cloudflared-windows-amd64.exe`) and save it as `tools/cloudflared.exe`.
+- First-time visitors see a localtunnel reminder page: they type the IP number shown on that page and click **Continue** (once per person every 7 days), then the game loads.
+- If the chosen name is already in use when you start, localtunnel gives a random one instead and prints it — share that address.
 
 ## Bonk Arena
 
@@ -50,6 +58,16 @@ Each round, four folded chits are shuffled and laid face-down — **every player
 | 🥷 Chor | 0 if caught, else steals the Sipahi's 500 |
 
 After everyone has picked, the Raja is revealed and the Sipahi must tap whichever remaining player they think is the Chor. Highest total after 8 rounds wins.
+
+## Permanent free link (deploy to Render)
+
+Host the game in the cloud so it has a stable link with **no reminder page**, reachable even when your PC is off.
+
+1. Sign up at [render.com](https://render.com) (free) and connect your GitHub account.
+2. **New ▸ Blueprint**, pick this repo, and approve the `render.yaml` it finds. (Or **New ▸ Web Service**: Build `npm install --omit=dev`, Start `node server.js`, Instance type **Free**.)
+3. Deploy. Your link will be `https://<service-name>.onrender.com` — rename the service to change it.
+
+The free instance sleeps after ~15 minutes idle, so the first visit after a quiet spell takes ~30–60 seconds to wake, then it's fast.
 
 ## Files
 
