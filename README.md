@@ -18,6 +18,15 @@ Or on Windows, double-click `start.bat`.
 - Open **http://localhost:3000** and choose a game.
 - Friends on the same Wi-Fi open the LAN address printed in the console (also shown in each game's lobby). Everyone must open the **same** game to play together. Allow Node.js through the firewall if Windows asks.
 
+## Play with someone on another network (free public link)
+
+Double-click **`share.bat`** (Windows). It starts the server and opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), then prints a public link like `https://something.trycloudflare.com`. Share that link with anyone, anywhere — no account or sign-up needed.
+
+Notes:
+- Keep the window open while playing; closing it stops the link.
+- The link is new each time you run it (quick tunnels are temporary).
+- `share.bat` needs `tools/cloudflared.exe`. Download it once from the [cloudflared releases](https://github.com/cloudflare/cloudflared/releases/latest) (`cloudflared-windows-amd64.exe`) and save it as `tools/cloudflared.exe`.
+
 ## Bonk Arena
 
 | Action | Mouse | Keyboard | Phone |
