@@ -126,6 +126,26 @@
   #feed div { background: rgba(255,255,255,.92); padding: 6px 12px; border-radius: 12px; box-shadow: 0 6px 16px rgba(45,110,180,.16); animation: slidein .3s; transition: opacity .5s; }
   @keyframes slidein { from { transform: translateX(-20px); opacity: 0; } }
   .confetti { position: fixed; top: -10px; width: 10px; height: 14px; z-index: 20; pointer-events: none; }
+  /* Olympic podium */
+  #results { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, rgba(231,246,255,.92), rgba(234,255,246,.92)); backdrop-filter: blur(6px); padding: 20px; }
+  .ptitle { font-size: clamp(24px, 5vw, 34px); font-weight: 700; margin-bottom: 20px; }
+  .prow { display: flex; align-items: flex-end; gap: 12px; }
+  .col { display: flex; flex-direction: column; align-items: center; width: clamp(84px, 26vw, 120px); }
+  .col.empty { visibility: hidden; }
+  .medal { font-size: 34px; animation: bob 1.8s ease-in-out infinite; }
+  .col .ava { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 22px; box-shadow: inset -4px -4px 0 rgba(0,0,0,.15); margin: 4px 0; }
+  .col .pn { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col .ps { color: var(--soft); font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .col .block { width: 100%; border-radius: 14px 14px 0 0; display: flex; align-items: flex-start; justify-content: center;
+    color: #fff; font-weight: 800; font-size: 26px; padding-top: 8px; box-shadow: 0 -4px 14px rgba(0,0,0,.08); animation: grow .5s ease-out; transform-origin: bottom; }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .col.first .block { height: 130px; background: linear-gradient(180deg, #ffd84d, #ffb800); }
+  .col.second .block { height: 95px; background: linear-gradient(180deg, #cfd6e6, #a7b0c8); }
+  .col.third .block { height: 66px; background: linear-gradient(180deg, #e8a86b, #cf8249); }
+  .rest { margin-top: 16px; color: var(--soft); font-size: 14px; display: flex; flex-direction: column; gap: 3px; text-align: center; }
+  .psub { margin-top: 16px; color: var(--soft); font-size: 14px; font-weight: 500; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -210,6 +230,7 @@
   </div>
 
   <div id="feed"></div>
+  <div id="results" hidden></div>
   <script src="quiz.js"></script>
 </body>
 </html>

@@ -247,6 +247,40 @@ function updateHud(s) {
   const bar = $('dashbar').firstElementChild;
   bar.style.width = (100 * (1 - cd / DASH_CD)) + '%';
   bar.style.background = cd > 0 ? '#c9cce6' : '';
+
+  // final podium
+  renderResults(s);
+}
+
+// ---------------- Olympic podium ----------------
+function podiumHTML(sorted) {
+  const top = sorted.slice(0, 3);
+  const slots = [{ p: top[1], rank: 2, cls: 'second' }, { p: top[0], rank: 1, cls: 'first' }, { p: top[2], rank: 3, cls: 'third' }];
+  const medal = { 1: '🥇', 2: '🥈', 3: '🥉' };
+  const cols = slots.map(sl => {
+    if (!sl.p) return '<div class="col empty"></div>';
+    return '<div class="col ' + sl.cls + '">' +
+      '<div class="medal">' + medal[sl.rank] + '</div>' +
+      '<div class="ava" style="background:' + sl.p.color + '">' + esc((sl.p.name[0] || '?').toUpperCase()) + '</div>' +
+      '<div class="pn">' + esc(sl.p.name) + '</div>' +
+      '<div class="ps">' + sl.p.score + ' pts</div>' +
+      '<div class="block">' + sl.rank + '</div></div>';
+  }).join('');
+  let rest = '';
+  if (sorted.length > 3) rest = '<div class="rest">' + sorted.slice(3).map((p, i) =>
+    '<div>' + (i + 4) + '. ' + esc(p.name) + ' — ' + p.score + ' pts</div>').join('') + '</div>';
+  return '<div class="ptitle">🏆 Final Results</div><div class="prow">' + cols + '</div>' + rest;
+}
+let resultsShown = false;
+function renderResults(s) {
+  if (s.ph === 'gameOver') {
+    if (!resultsShown) {
+      resultsShown = true;
+      const sorted = s.p.map(p => ({ name: p[1], color: p[2], score: p[7] })).sort((a, b) => b.score - a.score);
+      $('results').innerHTML = podiumHTML(sorted) + '<div class="psub">New game starting shortly…</div>';
+      $('results').hidden = false;
+    }
+  } else { resultsShown = false; $('results').hidden = true; }
 }
 
 // room code + invite link

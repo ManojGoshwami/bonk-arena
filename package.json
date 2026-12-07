@@ -2,14 +2,16 @@
   "name": "game-arcade",
   "version": "1.0.0",
   "private": true,
-  "description": "Bonk Arena + Raja Mantri — browser party games",
+  "description": "Bonk Arena + Raja Mantri + Quiz Battle — browser party games",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node test/client.test.js"
   },
   "devDependencies": {
+    "jsdom": "^29.1.1",
     "localtunnel": "^2.0.2"
   }
 }

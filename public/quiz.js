@@ -224,6 +224,40 @@ function render(s) {
 
   // leaderboard
   renderBoard(s);
+
+  // final podium
+  renderResults(s);
+}
+
+// ---------------- Olympic podium ----------------
+function podiumHTML(sorted) {
+  const top = sorted.slice(0, 3);
+  const slots = [{ p: top[1], rank: 2, cls: 'second' }, { p: top[0], rank: 1, cls: 'first' }, { p: top[2], rank: 3, cls: 'third' }];
+  const medal = { 1: '🥇', 2: '🥈', 3: '🥉' };
+  const cols = slots.map(s => {
+    if (!s.p) return '<div class="col empty"></div>';
+    return '<div class="col ' + s.cls + '">' +
+      '<div class="medal">' + medal[s.rank] + '</div>' +
+      '<div class="ava" style="background:' + s.p.color + '">' + esc((s.p.name[0] || '?').toUpperCase()) + '</div>' +
+      '<div class="pn">' + esc(s.p.name) + '</div>' +
+      '<div class="ps">' + s.p.score + ' pts</div>' +
+      '<div class="block">' + s.rank + '</div></div>';
+  }).join('');
+  let rest = '';
+  if (sorted.length > 3) rest = '<div class="rest">' + sorted.slice(3).map((p, i) =>
+    '<div>' + (i + 4) + '. ' + esc(p.name) + ' — ' + p.score + ' pts</div>').join('') + '</div>';
+  return '<div class="ptitle">🏆 Final Results</div><div class="prow">' + cols + '</div>' + rest;
+}
+let resultsShown = false;
+function renderResults(s) {
+  if (s.ph === 'gameOver') {
+    if (!resultsShown) {
+      resultsShown = true;
+      const sorted = [...s.players].sort((a, b) => b.score - a.score || a.id - b.id);
+      $('results').innerHTML = podiumHTML(sorted) + '<div class="psub">Back to the lobby shortly…</div>';
+      $('results').hidden = false;
+    }
+  } else { resultsShown = false; $('results').hidden = true; }
 }
 function up(cat) { const c = cats.find(c => c.id === cat); return c ? c.emoji + ' ' + c.name : cat; }
 
