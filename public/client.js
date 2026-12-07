@@ -64,7 +64,7 @@ COLORS.forEach(c => {
   d.onclick = () => { myColor = c; document.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s === d)); };
   $('colors').appendChild(d);
 });
-function play() {
+function play(code) {
   const name = $('name').value.trim() || 'Player';
   localStorage.setItem('bonk-name', name);
   localStorage.setItem('bonk-color', myColor);
@@ -72,24 +72,36 @@ function play() {
   $('join').hidden = true;
   $('hud').hidden = false;
   setMuted(muted);
-  connect(name, myColor);
+  connect(name, myColor, code || null);
 }
-$('play').onclick = play;
-$('name').addEventListener('keydown', e => { if (e.key === 'Enter') play(); });
+function joinByCode() {
+  const code = $('code').value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (code.length !== 4) { showErr('Enter the 4-letter code.'); return; }
+  play(code);
+}
+function showErr(msg) { const e = $('codeErr'); e.textContent = msg; e.hidden = false; }
+$('play').onclick = () => play(null);
+$('joinBtn').onclick = joinByCode;
+$('code').addEventListener('input', () => { $('codeErr').hidden = true; $('code').value = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); });
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') joinByCode(); });
+$('name').addEventListener('keydown', e => { if (e.key === 'Enter') ($('code').value.trim() ? joinByCode() : play(null)); });
+const urlCode = new URLSearchParams(location.search).get('code');
+if (urlCode) $('code').value = urlCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 $('name').focus();
 
 // ---------------------------------------------------------------- network
-let ws = null, myId = 0, WIN = 5, ARENA = 300, DASH_CD = 1.1, connected = false;
+let ws = null, myId = 0, WIN = 5, ARENA = 300, DASH_CD = 1.1, connected = false, roomCode = '';
 let prev = null, curr = null, currAt = 0, interval = 33;
 const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
-function connect(name, color) {
+function connect(name, color, code) {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => { connected = true; send({ t: 'join', game: 'bonk', name, color }); };
+  ws.onopen = () => { connected = true; send(Object.assign({ t: 'join', game: 'bonk', name, color }, code ? { code } : {})); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 's') onState(m);
-    else if (m.t === 'welcome') { myId = m.id; WIN = m.win; ARENA = m.arena; DASH_CD = m.dashCd; }
+    else if (m.t === 'welcome') { myId = m.id; WIN = m.win; ARENA = m.arena; DASH_CD = m.dashCd; roomCode = m.code; showRoomCode(); }
+    else if (m.t === 'nocode') { try { ws.close(); } catch (x) {} $('hud').hidden = true; $('join').hidden = false; showErr('No room "' + m.code + '" found. Check the code.'); $('code').focus(); }
     else if (m.t === 'full') centerMsg('<div class="mid">Game is full (8 players)</div>');
   };
   ws.onclose = () => {
@@ -237,15 +249,29 @@ function updateHud(s) {
   bar.style.background = cd > 0 ? '#c9cce6' : '';
 }
 
-// invite link
-fetch('/info').then(r => r.json()).then(info => {
+// room code + invite link
+function showRoomCode() {
+  if (!$('roomCode')) return;
+  const base = location.href.split('?')[0];
+  $('roomCode').innerHTML = '<div class="lbl">ROOM CODE — share it with friends</div><div class="cd">' + esc(roomCode) + '</div>' +
+    '<button id="copyLink">📋 Copy invite link</button>';
+  $('copyLink').onclick = () => {
+    navigator.clipboard && navigator.clipboard.writeText(base + '?code=' + roomCode);
+    $('copyLink').textContent = '✓ Link copied!';
+    setTimeout(() => { if ($('copyLink')) $('copyLink').textContent = '📋 Copy invite link'; }, 2000);
+  };
+  buildInvite();
+}
+let lanInfo = null;
+function buildInvite() {
+  if (!lanInfo || !$('invite')) return;
   const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
   const p = location.pathname;
-  const urls = local ? info.ips.map(ip => 'http://' + ip + ':' + info.port + p) : [location.href.split('?')[0]];
-  $('invite').innerHTML = urls.length
-    ? 'Friends on the same Wi-Fi join at: ' + urls.map(u => '<b>' + esc(u) + '</b>').join(' or ')
-    : 'Open more browser tabs to play with yourself, or add bots!';
-}).catch(() => {});
+  const q = roomCode ? '?code=' + roomCode : '';
+  const urls = local ? lanInfo.ips.map(ip => 'http://' + ip + ':' + lanInfo.port + p + q) : [location.href.split('?')[0] + q];
+  $('invite').innerHTML = urls.length ? 'Same Wi-Fi? Also open: ' + urls.map(u => '<b>' + esc(u) + '</b>').join(' or ') : '';
+}
+fetch('/info').then(r => r.json()).then(info => { lanInfo = info; buildInvite(); }).catch(() => {});
 
 $('addBot').onclick = () => send({ t: 'addbot' });
 $('rmBot').onclick = () => send({ t: 'rmbot' });

@@ -112,6 +112,7 @@ const BASE_R = 18, BIG_R = 29;
 const DASH_CD = 1.1;
 const TICK = 60, DT = 1 / TICK;
 
+function createBonkRoom(code) {
 let nextId = 1;
 let clock = 0;
 const players = new Map();
@@ -397,7 +398,7 @@ function bonkConnect(conn, firstJoin) {
       }
       const name = String(m.name || '').replace(/[<>]/g, '').trim().slice(0, 14) || 'Player' + nextId;
       me = makePlayer(name, m.color, false);
-      conn.send(JSON.stringify({ t: 'welcome', id: me.id, win: WIN_SCORE, arena: ARENA_START, dashCd: DASH_CD }));
+      conn.send(JSON.stringify({ t: 'welcome', id: me.id, code, win: WIN_SCORE, arena: ARENA_START, dashCd: DASH_CD }));
       feed(name + ' joined');
       return;
     }
@@ -418,8 +419,20 @@ function bonkConnect(conn, firstJoin) {
   handle(firstJoin);
   return handle;
 }
+  return { game: 'bonk', addConn: bonkConnect, update: tick, broadcast, connCount: () => clients.size, code };
+}
 
-// dispatch a new socket to the game its first join message names
+// ---------------------------------------------------------------- Rooms
+const FACTORIES = { bonk: createBonkRoom, raja: createRajaRoom, quiz: createQuizRoom };
+const rooms = new Map();                 // 4-letter code -> room
+function makeCode() {
+  const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ';  // no I/O to avoid confusion
+  let code;
+  do { code = Array.from({ length: 4 }, () => AL[Math.floor(Math.random() * AL.length)]).join(''); } while (rooms.has(code));
+  return code;
+}
+
+// dispatch a new socket to a room: by code, or a fresh room if none given
 function onConnect(conn) {
   let handler = null;
   conn.onmessage = txt => {
@@ -427,9 +440,18 @@ function onConnect(conn) {
     try { m = JSON.parse(txt); } catch (e) { return; }
     if (!handler) {
       if (!m || m.t !== 'join') return;
-      handler = m.game === 'raja' ? rajaConnect(conn, m)
-        : m.game === 'quiz' ? quizConnect(conn, m)
-        : bonkConnect(conn, m);
+      const game = m.game === 'raja' ? 'raja' : m.game === 'quiz' ? 'quiz' : 'bonk';
+      let room;
+      if (m.code) {
+        const code = String(m.code).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+        room = rooms.get(code);
+        if (!room || room.game !== game) { conn.send(JSON.stringify({ t: 'nocode', code })); return; }
+      } else {
+        const code = makeCode();
+        room = FACTORIES[game](code);
+        rooms.set(code, room);
+      }
+      handler = room.addConn(conn, m);
       return;
     }
     handler(m);
@@ -439,7 +461,7 @@ function onConnect(conn) {
 // ================================================================
 // RAJA MANTRI CHOR SIPAHI  —  a second, turn-based party game
 // ================================================================
-const RAJA = (() => {
+function createRajaRoom(code) {
   const ROLES = {
     raja:   { name: 'Raja',   emoji: '👑', pts: 1000 },
     mantri: { name: 'Mantri', emoji: '🧔', pts: 800 },
@@ -631,7 +653,7 @@ const RAJA = (() => {
         const name = String(m.name || '').replace(/[<>]/g, '').trim().slice(0, 14) || 'Player' + nextRid;
         me = make(name, m.color, false);
         conn._raId = me.id;
-        conn.send(JSON.stringify({ t: 'welcome', id: me.id, maxRounds: MAX_ROUNDS }));
+        conn.send(JSON.stringify({ t: 'welcome', id: me.id, code, maxRounds: MAX_ROUNDS }));
         feed(name + ' joined');
         return;
       }
@@ -652,14 +674,13 @@ const RAJA = (() => {
     return handle;
   }
 
-  return { update, broadcast, rajaConnect };
-})();
-const rajaConnect = RAJA.rajaConnect;
+  return { game: 'raja', addConn: rajaConnect, update, broadcast, connCount: () => clients.size, code };
+}
 
 // ================================================================
 // QUIZ BATTLE  —  multiplayer GK / exam-prep quiz
 // ================================================================
-const QUIZ = (() => {
+function createQuizRoom(code) {
   let BANK = { categories: [], questions: [] };
   try { BANK = JSON.parse(fs.readFileSync(path.join(PUB, 'questions.json'), 'utf8')); }
   catch (e) { console.error('Could not load questions.json:', e.message); }
@@ -835,7 +856,7 @@ const QUIZ = (() => {
         const name = String(m.name || '').replace(/[<>]/g, '').trim().slice(0, 14) || 'Player' + nextQ;
         me = make(name, m.color, false);
         conn._qId = me.id;
-        conn.send(JSON.stringify({ t: 'welcome', id: me.id, cats: BANK.categories, qtime: QTIME }));
+        conn.send(JSON.stringify({ t: 'welcome', id: me.id, code, cats: BANK.categories, qtime: QTIME }));
         feed(name + ' joined');
         return;
       }
@@ -860,9 +881,8 @@ const QUIZ = (() => {
     return handle;
   }
 
-  return { update, broadcast, quizConnect };
-})();
-const quizConnect = QUIZ.quizConnect;
+  return { game: 'quiz', addConn: quizConnect, update, broadcast, connCount: () => clients.size, code };
+}
 
 // fixed-timestep loop (setInterval alone is jittery on Windows)
 let last = process.hrtime.bigint(), acc = 0, tickN = 0;
@@ -872,12 +892,11 @@ setInterval(() => {
   last = now;
   if (acc > 0.25) acc = 0.25;
   while (acc >= DT) {
-    tick();
-    RAJA.update(DT);
-    QUIZ.update(DT);
+    for (const r of rooms.values()) r.update(DT);
     acc -= DT;
-    if (++tickN % 2 === 0) { broadcast(); RAJA.broadcast(); QUIZ.broadcast(); }
+    if (++tickN % 2 === 0) for (const r of rooms.values()) r.broadcast();
   }
+  for (const [c, r] of rooms) if (r.connCount() === 0) rooms.delete(c);  // drop empty rooms
 }, 4);
 
 server.listen(PORT, () => {

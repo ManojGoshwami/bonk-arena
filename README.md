@@ -17,7 +17,17 @@ node server.js
 Or on Windows, double-click `start.bat`.
 
 - Open **http://localhost:3000** and choose a game.
-- Friends on the same Wi-Fi open the LAN address printed in the console (also shown in each game's lobby). Everyone must open the **same** game to play together. Allow Node.js through the firewall if Windows asks.
+- Friends on the same Wi-Fi open the LAN address printed in the console (also shown in each game's lobby). Allow Node.js through the firewall if Windows asks.
+
+### Playing together with a room code
+
+Each game now uses **private rooms with a 4-letter code**:
+
+1. One player clicks **Create new room** — the lobby shows a code like `ABCD` (with a "Copy invite link" button).
+2. Everyone else enters that code on the game's start screen and clicks **Join room** — they land in the same room.
+3. Opening a shared link such as `.../quiz.html?code=ABCD` pre-fills the code automatically.
+
+Different codes are completely separate games, so many groups can play at once on the same server.
 
 ## Play with someone on another network (free public link)
 
