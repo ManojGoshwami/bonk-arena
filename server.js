@@ -427,7 +427,9 @@ function onConnect(conn) {
     try { m = JSON.parse(txt); } catch (e) { return; }
     if (!handler) {
       if (!m || m.t !== 'join') return;
-      handler = m.game === 'raja' ? rajaConnect(conn, m) : bonkConnect(conn, m);
+      handler = m.game === 'raja' ? rajaConnect(conn, m)
+        : m.game === 'quiz' ? quizConnect(conn, m)
+        : bonkConnect(conn, m);
       return;
     }
     handler(m);
@@ -654,6 +656,212 @@ const RAJA = (() => {
 })();
 const rajaConnect = RAJA.rajaConnect;
 
+// ================================================================
+// QUIZ BATTLE  —  multiplayer GK / exam-prep quiz
+// ================================================================
+const QUIZ = (() => {
+  let BANK = { categories: [], questions: [] };
+  try { BANK = JSON.parse(fs.readFileSync(path.join(PUB, 'questions.json'), 'utf8')); }
+  catch (e) { console.error('Could not load questions.json:', e.message); }
+  const GROUP = {}; for (const c of BANK.categories) GROUP[c.id] = c.group;
+  const BOTS = ['Ace', 'Quizzy', 'Brainy', 'Sparky', 'Einstein', 'Genie', 'Nova', 'Pixel'];
+  const MAX = 8, QTIME = 18, REVEAL = 5;
+  const ACCURACY = { easy: 0.85, medium: 0.65, hard: 0.5 };
+  const clients = new Set();
+  const players = new Map();
+  let nextQ = 1, events = [];
+  const G = { phase: 'lobby', timer: 0, qIndex: 0, total: 10, cat: 'mix_all', diff: 'mixed', questions: [], q: null };
+  const plist = () => [...players.values()];
+  const feed = s => events.push({ k: 'feed', s });
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function freeColor(pref) {
+    const used = new Set(plist().map(p => p.color));
+    if (pref && COLORS.includes(pref) && !used.has(pref)) return pref;
+    return COLORS.find(c => !used.has(c)) || COLORS[0];
+  }
+  function make(name, color, bot) {
+    const p = { id: nextQ++, name, color: freeColor(color), bot, score: 0, streak: 0,
+      answer: -1, ansFrac: 0, gained: 0, connected: !bot, botIn: 0 };
+    players.set(p.id, p);
+    return p;
+  }
+  function addBot() {
+    const used = new Set(plist().map(p => p.name));
+    const name = BOTS.find(n => !used.has(n)) || 'Bot' + nextQ;
+    make(name, null, true);
+    feed(name + ' (bot) joined');
+  }
+  function catName(id) {
+    if (id === 'mix_all') return 'Mixed — All topics';
+    if (id === 'mix_timepass') return 'Mixed — Time pass';
+    if (id === 'mix_exam') return 'Mixed — Exam prep';
+    const c = BANK.categories.find(c => c.id === id);
+    return c ? c.name : id;
+  }
+  function toLobby() {
+    G.phase = 'lobby'; G.timer = 0; G.qIndex = 0; G.q = null; G.questions = [];
+    for (const p of plist()) { p.score = 0; p.streak = 0; p.answer = -1; p.gained = 0; }
+    for (const p of plist()) if (!p.connected) players.delete(p.id);
+  }
+  function buildQuestions() {
+    let pool = BANK.questions.slice();
+    if (G.cat === 'mix_timepass') pool = pool.filter(q => GROUP[q.cat] === 'timepass');
+    else if (G.cat === 'mix_exam') pool = pool.filter(q => GROUP[q.cat] === 'exam');
+    else if (G.cat !== 'mix_all') pool = pool.filter(q => q.cat === G.cat);
+    let dpool = G.diff === 'mixed' ? pool.slice() : pool.filter(q => q.diff === G.diff);
+    if (dpool.length < G.total) dpool = pool.slice();      // not enough at that level: use all levels
+    shuffle(dpool);
+    let chosen = dpool.slice(0, G.total);
+    if (chosen.length < G.total) {                          // tiny pool: top up from whole bank
+      const set = new Set(chosen);
+      const extra = shuffle(BANK.questions.filter(q => !set.has(q))).slice(0, G.total - chosen.length);
+      chosen = chosen.concat(extra);
+    }
+    G.questions = chosen.map(src => {
+      const order = shuffle(src.opts.map((_, i) => i));
+      return { q: src.q, opts: order.map(i => src.opts[i]), a: order.indexOf(src.a), cat: src.cat, diff: src.diff };
+    });
+    G.total = G.questions.length;
+  }
+  function startGame() {
+    for (const p of plist()) { p.score = 0; p.streak = 0; }
+    buildQuestions();
+    if (!G.questions.length) { feed('No questions available.'); return; }
+    G.qIndex = 0;
+    feed('Quiz started! ' + G.total + ' questions — ' + catName(G.cat));
+    startQuestion();
+  }
+  function startQuestion() {
+    G.q = G.questions[G.qIndex];
+    G.phase = 'question'; G.timer = QTIME;
+    for (const p of plist()) {
+      p.answer = -1; p.ansFrac = 0; p.gained = 0;
+      if (p.bot) p.botIn = 2 + Math.random() * (QTIME - 6);
+    }
+    events.push({ k: 'q' });
+  }
+  function answer(p, i) {
+    if (G.phase !== 'question' || p.answer !== -1) return;
+    if (i < 0 || i >= G.q.opts.length) return;
+    p.answer = i; p.ansFrac = Math.max(0, G.timer / QTIME);
+    if (plist().every(q => q.answer !== -1)) G.timer = Math.min(G.timer, 0.4);  // all in: quick reveal
+  }
+  function reveal() {
+    for (const p of plist()) {
+      if (p.answer === G.q.a) {
+        p.streak++;
+        p.gained = 500 + Math.round(500 * p.ansFrac) + (p.streak >= 2 ? (p.streak - 1) * 50 : 0);
+      } else { p.streak = 0; p.gained = 0; }
+      p.score += p.gained;
+    }
+    G.phase = 'reveal'; G.timer = REVEAL;
+  }
+  function nextOrEnd() {
+    G.qIndex++;
+    if (G.qIndex >= G.total) {
+      const win = plist().slice().sort((a, b) => b.score - a.score)[0];
+      G.phase = 'gameOver'; G.timer = 10; G.winnerId = win ? win.id : 0;
+      events.push({ k: 'champ' });
+      if (win) feed('🏆 ' + win.name + ' tops the quiz with ' + win.score + '!');
+    } else startQuestion();
+  }
+
+  function update(dt) {
+    if (G.phase === 'question') {
+      G.timer -= dt;
+      for (const p of plist()) {
+        if (!p.bot || p.answer !== -1) continue;
+        p.botIn -= dt;
+        if (p.botIn <= 0) {
+          const acc = ACCURACY[G.q.diff] || 0.65;
+          if (Math.random() < acc) answer(p, G.q.a);
+          else { let w = Math.floor(Math.random() * G.q.opts.length); if (w === G.q.a) w = (w + 1) % G.q.opts.length; answer(p, w); }
+        }
+      }
+      if (G.timer <= 0) reveal();
+    } else if (G.phase === 'reveal') {
+      G.timer -= dt;
+      if (G.timer <= 0) nextOrEnd();
+    } else if (G.phase === 'gameOver') {
+      G.timer -= dt;
+      if (G.timer <= 0) toLobby();
+    }
+  }
+
+  function stateFor(myId) {
+    const reveal = G.phase === 'reveal';
+    const playing = G.phase === 'question' || reveal;
+    const me = players.get(myId);
+    const ps = plist().map(p => ({
+      id: p.id, name: p.name, color: p.color, bot: p.bot ? 1 : 0, conn: p.connected ? 1 : 0,
+      score: p.score, streak: p.streak,
+      answered: p.answer !== -1 ? 1 : 0,
+      ans: reveal ? p.answer : (p.id === myId ? p.answer : undefined),
+      gained: reveal ? p.gained : undefined,
+      correct: reveal ? (p.answer === G.q.a ? 1 : 0) : undefined,
+    }));
+    return JSON.stringify({
+      t: 's', game: 'quiz', ph: G.phase, tm: Math.ceil(G.timer),
+      qIndex: G.qIndex, total: G.total, cat: G.cat, catName: catName(G.cat), diff: G.diff,
+      question: playing && G.q ? { q: G.q.q, opts: G.q.opts, cat: G.q.cat, diff: G.q.diff } : null,
+      correct: reveal ? G.q.a : null,
+      youAnswer: me ? me.answer : -1,
+      players: ps, winnerId: G.winnerId || 0, e: events,
+    });
+  }
+  function broadcast() {
+    for (const c of clients) { if (c._qId) c.send(stateFor(c._qId)); }
+    events = [];
+  }
+
+  function quizConnect(conn, firstJoin) {
+    let me = null;
+    clients.add(conn);
+    conn.onclose = () => {
+      clients.delete(conn);
+      if (!me) return;
+      if (G.phase === 'lobby') { players.delete(me.id); feed(me.name + ' left'); }
+      else { me.connected = false; me.bot = true; feed(me.name + ' left'); }
+      if (!plist().some(p => p.connected)) { players.clear(); toLobby(); }
+    };
+    const handle = m => {
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'join' && !me) {
+        if (players.size >= MAX) {
+          const bot = G.phase === 'lobby' && plist().reverse().find(p => p.bot);
+          if (!bot) return conn.send(JSON.stringify({ t: 'full' }));
+          players.delete(bot.id);
+        }
+        const name = String(m.name || '').replace(/[<>]/g, '').trim().slice(0, 14) || 'Player' + nextQ;
+        me = make(name, m.color, false);
+        conn._qId = me.id;
+        conn.send(JSON.stringify({ t: 'welcome', id: me.id, cats: BANK.categories, qtime: QTIME }));
+        feed(name + ' joined');
+        return;
+      }
+      if (!me) return;
+      if (m.t === 'config' && G.phase === 'lobby') {
+        if (typeof m.cat === 'string' && (m.cat.startsWith('mix_') || BANK.categories.some(c => c.id === m.cat))) G.cat = m.cat;
+        if (['easy', 'medium', 'hard', 'mixed'].includes(m.diff)) G.diff = m.diff;
+        if ([5, 10, 15].includes(m.total)) G.total = m.total;
+      } else if (m.t === 'start' && G.phase === 'lobby' && players.size >= 1) startGame();
+      else if (m.t === 'addbot' && G.phase === 'lobby' && players.size < MAX) addBot();
+      else if (m.t === 'rmbot' && G.phase === 'lobby') {
+        const bot = plist().reverse().find(p => p.bot);
+        if (bot) { players.delete(bot.id); feed(bot.name + ' (bot) left'); }
+      } else if (m.t === 'answer' && G.phase === 'question') {
+        answer(me, m.i | 0);
+      }
+    };
+    handle(firstJoin);
+    return handle;
+  }
+
+  return { update, broadcast, quizConnect };
+})();
+const quizConnect = QUIZ.quizConnect;
+
 // fixed-timestep loop (setInterval alone is jittery on Windows)
 let last = process.hrtime.bigint(), acc = 0, tickN = 0;
 setInterval(() => {
@@ -664,8 +872,9 @@ setInterval(() => {
   while (acc >= DT) {
     tick();
     RAJA.update(DT);
+    QUIZ.update(DT);
     acc -= DT;
-    if (++tickN % 2 === 0) { broadcast(); RAJA.broadcast(); }
+    if (++tickN % 2 === 0) { broadcast(); RAJA.broadcast(); QUIZ.broadcast(); }
   }
 }, 4);
 

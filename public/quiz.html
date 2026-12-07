@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Quiz Battle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root { --ink: #1f2a44; --soft: #5b6b8c; --blue: #2d8cff; --teal: #1fc8a9; --amber: #ffb020; --red: #ff5a6a; --green: #22c55e; }
+  html, body { margin: 0; min-height: 100%; color: var(--ink); overflow-x: hidden;
+    font-family: 'Fredoka', 'Segoe UI', system-ui, sans-serif; user-select: none; -webkit-user-select: none;
+    background: linear-gradient(140deg, #e7f6ff 0%, #eafff6 50%, #fff7e8 100%); }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; }
+  .blob { position: fixed; border-radius: 50%; opacity: .4; z-index: 0; box-shadow: inset -10px -10px 0 rgba(0,0,0,.07); animation: float 7s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-20px); } }
+  @keyframes bob { 50% { transform: translateY(-7px); } }
+
+  /* join */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(220,240,255,.85), rgba(224,255,244,.85)); backdrop-filter: blur(6px); padding: 16px; }
+  .card { position: relative; width: min(440px, 94vw); padding: 32px 28px 24px; border-radius: 28px; background: #fff; text-align: center;
+    box-shadow: 0 24px 60px rgba(45,110,180,.25), 0 0 0 6px rgba(255,255,255,.6); }
+  .back { position: absolute; top: 14px; left: 16px; color: var(--soft); text-decoration: none; font-weight: 600; font-size: 14px; }
+  h1 { margin: 6px 0 2px; font-size: clamp(34px, 8vw, 48px); font-weight: 700; line-height: 1.05; }
+  h1 span { display: inline-block; animation: bob 1.8s ease-in-out infinite; }
+  .tag { margin: 6px 0 18px; color: var(--soft); font-size: 15px; font-weight: 500; }
+  input { width: 100%; padding: 14px 16px; border-radius: 16px; border: 3px solid #e2eefb; background: #f7fbff;
+    color: var(--ink); font: inherit; font-size: 18px; outline: none; text-align: center; }
+  input:focus { border-color: var(--blue); }
+  #colors { display: flex; justify-content: center; gap: 10px; margin: 16px 0 20px; flex-wrap: wrap; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; cursor: pointer; transition: transform .15s;
+    box-shadow: inset -4px -4px 0 rgba(0,0,0,.15), 0 0 0 3px #fff, 0 0 0 5px transparent; }
+  .sw:hover { transform: scale(1.1); }
+  .sw.on { transform: scale(1.2); box-shadow: inset -4px -4px 0 rgba(0,0,0,.15), 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+  #play { width: 100%; padding: 15px; font-size: 23px; font-weight: 700; letter-spacing: 2px; color: #fff;
+    background: linear-gradient(90deg, #2d8cff, #1fc8a9); box-shadow: 0 6px 0 #1f6fd0; transition: transform .08s, box-shadow .08s; }
+  #play:active { transform: translateY(4px); box-shadow: 0 2px 0 #1f6fd0; }
+  .rules { margin-top: 18px; font-size: 13.5px; color: var(--soft); line-height: 1.7; text-align: left; background: #f4faff; border-radius: 14px; padding: 12px 14px; }
+  .rules b { color: var(--ink); }
+
+  /* bar */
+  #bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; }
+  #bar a { color: var(--soft); text-decoration: none; font-weight: 600; font-size: 14px; }
+  #qnum { font-weight: 700; font-size: 16px; }
+  #qnum small { display: block; font-weight: 500; font-size: 12px; color: var(--soft); }
+  #timer { font-weight: 700; font-size: 16px; background: #fff; border-radius: 99px; padding: 5px 14px; min-width: 52px; text-align: center; box-shadow: 0 6px 16px rgba(45,110,180,.18); }
+  #timer.low { color: var(--red); }
+  #mute { background: #fff; width: 40px; height: 40px; font-size: 18px; box-shadow: 0 6px 16px rgba(45,110,180,.18); }
+
+  #main { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 16px 24px; width: 100%; }
+  #tbar { width: 100%; max-width: 760px; height: 10px; background: #e3edf7; border-radius: 6px; overflow: hidden; margin-bottom: 14px; }
+  #tbar div { height: 100%; width: 100%; background: linear-gradient(90deg, #2d8cff, #1fc8a9); transition: width .25s linear; }
+  #qbox { width: 100%; max-width: 760px; background: #fff; border-radius: 22px; padding: 22px 22px; text-align: center;
+    box-shadow: 0 14px 34px rgba(45,110,180,.16); margin-bottom: 16px; }
+  #qcat { font-size: 12.5px; font-weight: 600; letter-spacing: .5px; color: var(--soft); margin-bottom: 8px; }
+  #qcat .lvl { border-radius: 99px; padding: 1px 9px; color: #fff; margin-left: 6px; font-size: 11px; }
+  #qtext { font-size: clamp(19px, 3.4vw, 26px); font-weight: 600; line-height: 1.35; }
+  #opts { width: 100%; max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { #opts { grid-template-columns: 1fr; } }
+  .opt { display: flex; align-items: center; gap: 12px; padding: 15px 16px; border-radius: 16px; background: #fff; text-align: left;
+    font-size: 17px; font-weight: 500; color: var(--ink); box-shadow: 0 8px 20px rgba(45,110,180,.12); transition: transform .1s, box-shadow .1s; }
+  .opt:not(.locked):hover { transform: translateY(-3px); box-shadow: 0 14px 26px rgba(45,110,180,.2); }
+  .opt .key { flex: none; width: 34px; height: 34px; border-radius: 10px; background: #eef4fc; color: var(--blue); font-weight: 700;
+    display: flex; align-items: center; justify-content: center; }
+  .opt.chosen { box-shadow: 0 0 0 3px var(--blue), 0 10px 22px rgba(45,110,180,.22); }
+  .opt.chosen .key { background: var(--blue); color: #fff; }
+  .opt.correct { background: #e9fbf0; box-shadow: 0 0 0 3px var(--green); }
+  .opt.correct .key { background: var(--green); color: #fff; }
+  .opt.wrong { background: #fdecee; box-shadow: 0 0 0 3px var(--red); }
+  .opt.wrong .key { background: var(--red); color: #fff; }
+  .opt.locked { cursor: default; }
+  .opt .mark { margin-left: auto; font-size: 20px; }
+
+  #banner { min-height: 30px; text-align: center; font-size: clamp(18px, 3.6vw, 24px); font-weight: 700; margin: 2px 0 10px;
+    text-shadow: 1px 1px 0 #fff, -1px 1px 0 #fff, 1px -1px 0 #fff, -1px -1px 0 #fff; }
+  .pop { animation: pop .4s cubic-bezier(.3,1.8,.6,1); display: inline-block; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+  /* leaderboard */
+  #board { width: 100%; max-width: 760px; margin-top: 16px; background: #fff; border-radius: 18px; padding: 10px 12px; box-shadow: 0 10px 26px rgba(45,110,180,.14); }
+  #board .title { font-size: 12px; letter-spacing: 1px; color: var(--soft); font-weight: 600; margin: 2px 6px 6px; }
+  .lrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; font-size: 15px; }
+  .lrow.me { background: #eef6ff; }
+  .lrow .rk { width: 22px; text-align: center; font-weight: 700; color: var(--soft); }
+  .lrow .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset -3px -3px 0 rgba(0,0,0,.15); }
+  .lrow .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .lrow .bot { font-size: 10px; color: var(--soft); background: #eef4fc; border-radius: 6px; padding: 0 5px; font-weight: 600; }
+  .lrow .sc { font-weight: 700; }
+  .lrow .st { font-size: 13px; color: var(--amber); font-weight: 600; }
+  .lrow .ans-wait { color: var(--soft); font-size: 13px; }
+  .lrow .plus { color: var(--green); font-weight: 700; font-size: 14px; animation: pop .4s; }
+  .lrow .plus.zero { color: var(--red); }
+  .lrow .x { font-size: 15px; }
+
+  /* lobby */
+  #lobby { width: 100%; max-width: 760px; background: #fff; border-radius: 20px; padding: 18px; box-shadow: 0 12px 30px rgba(45,110,180,.16); }
+  .sec { margin-bottom: 14px; }
+  .sec h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .5px; color: var(--soft); font-weight: 600; text-transform: uppercase; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { padding: 8px 13px; border-radius: 12px; background: #f1f6fc; color: var(--ink); font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 3px 0 #dde7f2; }
+  .pill:active { transform: translateY(2px); box-shadow: 0 1px 0 #dde7f2; }
+  .pill.on { background: linear-gradient(90deg, #2d8cff, #1fc8a9); color: #fff; box-shadow: 0 3px 0 #1f6fd0; }
+  .pill .e { margin-right: 4px; }
+  .lobby-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .lobby-actions button { padding: 11px 18px; font-weight: 600; font-size: 16px; color: var(--ink); background: #eef4fc; box-shadow: 0 4px 0 #d8e3f0; }
+  .lobby-actions button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d8e3f0; }
+  #startBtn { color: #fff !important; background: linear-gradient(90deg, #2d8cff, #1fc8a9) !important; box-shadow: 0 4px 0 #1f6fd0 !important; }
+  #invite { margin-top: 12px; font-size: 14px; color: var(--soft); text-align: center; }
+  #invite b { color: #1f6fd0; user-select: text; -webkit-user-select: text; }
+
+  #feed { position: fixed; left: 14px; bottom: 14px; z-index: 3; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+  #feed div { background: rgba(255,255,255,.92); padding: 6px 12px; border-radius: 12px; box-shadow: 0 6px 16px rgba(45,110,180,.16); animation: slidein .3s; transition: opacity .5s; }
+  @keyframes slidein { from { transform: translateX(-20px); opacity: 0; } }
+  .confetti { position: fixed; top: -10px; width: 10px; height: 14px; z-index: 20; pointer-events: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="blob" style="width:120px;height:120px;background:#2d8cff;top:10%;left:5%"></div>
+  <div class="blob" style="width:90px;height:90px;background:#1fc8a9;top:22%;right:7%;animation-delay:1s"></div>
+  <div class="blob" style="width:80px;height:80px;background:#ffb020;bottom:12%;right:12%;animation-delay:2s"></div>
+
+  <div id="join" class="overlay">
+    <div class="card">
+      <a class="back" href="index.html">← Games</a>
+      <h1 id="logo"></h1>
+      <p class="tag">Multiplayer GK &amp; exam-prep quiz. Fast + correct = more points!</p>
+      <input id="name" maxlength="14" placeholder="Your name" autocomplete="off">
+      <div id="colors"></div>
+      <button id="play">PLAY</button>
+      <div class="rules">
+        <b>Time pass?</b> Pick fun topics like GK, Sports or Movies.<br>
+        <b>Exam prep?</b> Pick Polity, History, Science, Reasoning, Quant &amp; more — with <b>Easy / Medium / Hard</b> levels.<br>
+        Answer before the timer runs out. The quicker you are, the more points you score.
+      </div>
+    </div>
+  </div>
+
+  <div id="game" hidden>
+    <div id="bar">
+      <a href="index.html">← Games</a>
+      <div id="qnum"></div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <div id="timer"></div>
+        <button id="mute" title="Sound (M)">🔊</button>
+      </div>
+    </div>
+    <div id="main">
+      <div id="banner"></div>
+      <div id="tbar" hidden><div></div></div>
+      <div id="qbox" hidden>
+        <div id="qcat"></div>
+        <div id="qtext"></div>
+      </div>
+      <div id="opts"></div>
+
+      <div id="lobby" hidden>
+        <div class="sec">
+          <h3>🎉 Time pass</h3>
+          <div class="pills" id="catTimepass"></div>
+        </div>
+        <div class="sec">
+          <h3>🎓 Exam preparation</h3>
+          <div class="pills" id="catExam"></div>
+        </div>
+        <div class="sec">
+          <h3>Mix</h3>
+          <div class="pills" id="catMix"></div>
+        </div>
+        <div class="sec">
+          <h3>Difficulty</h3>
+          <div class="pills" id="diffPills"></div>
+        </div>
+        <div class="sec">
+          <h3>Questions</h3>
+          <div class="pills" id="countPills"></div>
+        </div>
+        <div class="lobby-actions">
+          <button id="addBot">🤖 Add bot</button>
+          <button id="rmBot">➖ Remove bot</button>
+          <button id="startBtn">Start quiz ▶</button>
+        </div>
+        <div id="invite"></div>
+      </div>
+
+      <div id="board"></div>
+    </div>
+  </div>
+
+  <div id="feed"></div>
+  <script src="quiz.js"></script>
+</body>
+</html>

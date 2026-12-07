@@ -4,6 +4,7 @@ Two browser party games you can play with friends on the same Wi-Fi — no insta
 
 - **Bonk Arena** (2–8 players) — bump friends off a shrinking arena; last ball rolling scores a point, first to 5 wins.
 - **Raja Mantri Chor Sipahi** (4 players) — the classic Indian guessing game; the Sipahi hunts the hidden Chor.
+- **Quiz Battle** (1–8 players) — multiplayer GK & government-exam-prep quiz; answer fast and correct to top the leaderboard.
 
 ## Run it
 
@@ -51,6 +52,16 @@ Each round, four folded chits are shuffled and laid face-down — **every player
 | 🥷 Chor | 0 if caught, else steals the Sipahi's 500 |
 
 After everyone has picked, the Raja is revealed and the Sipahi must tap whichever remaining player they think is the Chor. Highest total after 8 rounds wins.
+
+## Quiz Battle
+
+A live multiplayer quiz for both fun and serious prep:
+
+- **Time-pass topics:** General Knowledge, Sports, Movies & TV, Science & Nature.
+- **Exam-prep topics (SSC/UPSC/Banking/Railways style):** Indian Polity, History, Geography, Economy, General Science, Static GK, Reasoning, Quant Aptitude — or a mix.
+- **Difficulty:** Easy / Medium / Hard / Mixed. Pick 5, 10 or 15 questions per game.
+- Everyone answers the same question at once; **faster correct answers score more**, with a streak bonus. Live leaderboard and a winner at the end. Empty seats can be filled with bots.
+- Answer with the mouse or keys **1–4 / A–D**. Questions live in `public/questions.json` — add your own there.
 
 ## Permanent free link (deploy to Render)
 
