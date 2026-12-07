@@ -670,10 +670,14 @@ const QUIZ = (() => {
   const clients = new Set();
   const players = new Map();
   let nextQ = 1, events = [];
-  const G = { phase: 'lobby', timer: 0, qIndex: 0, total: 10, cat: 'mix_all', diff: 'mixed', questions: [], q: null };
+  const G = { phase: 'lobby', timer: 0, qIndex: 0, total: 10, sel: [], diff: 'mixed', questions: [], q: null };
+  const ALL_IDS = BANK.categories.map(c => c.id);
+  const TP_IDS = BANK.categories.filter(c => c.group === 'timepass').map(c => c.id);
+  const EX_IDS = BANK.categories.filter(c => c.group === 'exam').map(c => c.id);
   const plist = () => [...players.values()];
   const feed = s => events.push({ k: 'feed', s });
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 
   function freeColor(pref) {
     const used = new Set(plist().map(p => p.color));
@@ -692,12 +696,14 @@ const QUIZ = (() => {
     make(name, null, true);
     feed(name + ' (bot) joined');
   }
-  function catName(id) {
-    if (id === 'mix_all') return 'Mixed — All topics';
-    if (id === 'mix_timepass') return 'Mixed — Time pass';
-    if (id === 'mix_exam') return 'Mixed — Exam prep';
-    const c = BANK.categories.find(c => c.id === id);
-    return c ? c.name : id;
+  const nameOf = id => { const c = BANK.categories.find(c => c.id === id); return c ? c.name : id; };
+  function label() {
+    const s = G.sel.length ? G.sel : ALL_IDS;
+    if (sameSet(s, ALL_IDS)) return 'All topics';
+    if (sameSet(s, TP_IDS)) return 'Time-pass mix';
+    if (sameSet(s, EX_IDS)) return 'Exam mix';
+    if (s.length <= 2) return s.map(nameOf).join(' + ');
+    return s.length + ' topics';
   }
   function toLobby() {
     G.phase = 'lobby'; G.timer = 0; G.qIndex = 0; G.q = null; G.questions = [];
@@ -705,31 +711,24 @@ const QUIZ = (() => {
     for (const p of plist()) if (!p.connected) players.delete(p.id);
   }
   function buildQuestions() {
-    let pool = BANK.questions.slice();
-    if (G.cat === 'mix_timepass') pool = pool.filter(q => GROUP[q.cat] === 'timepass');
-    else if (G.cat === 'mix_exam') pool = pool.filter(q => GROUP[q.cat] === 'exam');
-    else if (G.cat !== 'mix_all') pool = pool.filter(q => q.cat === G.cat);
+    const sel = G.sel.length ? G.sel : ALL_IDS;
+    let pool = BANK.questions.filter(q => sel.includes(q.cat));
+    if (!pool.length) pool = BANK.questions.slice();
     let dpool = G.diff === 'mixed' ? pool.slice() : pool.filter(q => q.diff === G.diff);
-    if (dpool.length < G.total) dpool = pool.slice();      // not enough at that level: use all levels
+    if (dpool.length < G.total) dpool = pool.slice();      // not enough at that level: use all levels in selection
     shuffle(dpool);
-    let chosen = dpool.slice(0, G.total);
-    if (chosen.length < G.total) {                          // tiny pool: top up from whole bank
-      const set = new Set(chosen);
-      const extra = shuffle(BANK.questions.filter(q => !set.has(q))).slice(0, G.total - chosen.length);
-      chosen = chosen.concat(extra);
-    }
+    const chosen = dpool.slice(0, G.total);                 // if selection has fewer than asked, just use what's there
     G.questions = chosen.map(src => {
       const order = shuffle(src.opts.map((_, i) => i));
       return { q: src.q, opts: order.map(i => src.opts[i]), a: order.indexOf(src.a), cat: src.cat, diff: src.diff };
     });
-    G.total = G.questions.length;
   }
   function startGame() {
     for (const p of plist()) { p.score = 0; p.streak = 0; }
     buildQuestions();
     if (!G.questions.length) { feed('No questions available.'); return; }
     G.qIndex = 0;
-    feed('Quiz started! ' + G.total + ' questions — ' + catName(G.cat));
+    feed('Quiz started! ' + G.total + ' questions — ' + label());
     startQuestion();
   }
   function startQuestion() {
@@ -759,7 +758,7 @@ const QUIZ = (() => {
   }
   function nextOrEnd() {
     G.qIndex++;
-    if (G.qIndex >= G.total) {
+    if (G.qIndex >= G.questions.length) {
       const win = plist().slice().sort((a, b) => b.score - a.score)[0];
       G.phase = 'gameOver'; G.timer = 10; G.winnerId = win ? win.id : 0;
       events.push({ k: 'champ' });
@@ -803,7 +802,7 @@ const QUIZ = (() => {
     }));
     return JSON.stringify({
       t: 's', game: 'quiz', ph: G.phase, tm: Math.ceil(G.timer),
-      qIndex: G.qIndex, total: G.total, cat: G.cat, catName: catName(G.cat), diff: G.diff,
+      qIndex: G.qIndex, total: G.questions.length || G.total, sel: G.sel, catName: label(), diff: G.diff, reqTotal: G.total,
       question: playing && G.q ? { q: G.q.q, opts: G.q.opts, cat: G.q.cat, diff: G.q.diff } : null,
       correct: reveal ? G.q.a : null,
       youAnswer: me ? me.answer : -1,
@@ -842,7 +841,10 @@ const QUIZ = (() => {
       }
       if (!me) return;
       if (m.t === 'config' && G.phase === 'lobby') {
-        if (typeof m.cat === 'string' && (m.cat.startsWith('mix_') || BANK.categories.some(c => c.id === m.cat))) G.cat = m.cat;
+        if (Array.isArray(m.cats)) {
+          const valid = [...new Set(m.cats)].filter(id => ALL_IDS.includes(id));
+          G.sel = valid.length <= ALL_IDS.length ? valid : [];
+        }
         if (['easy', 'medium', 'hard', 'mixed'].includes(m.diff)) G.diff = m.diff;
         if ([5, 10, 15].includes(m.total)) G.total = m.total;
       } else if (m.t === 'start' && G.phase === 'lobby' && players.size >= 1) startGame();

@@ -57,8 +57,9 @@ After everyone has picked, the Raja is revealed and the Sipahi must tap whicheve
 
 A live multiplayer quiz for both fun and serious prep:
 
-- **Time-pass topics:** General Knowledge, Sports, Movies & TV, Science & Nature.
-- **Exam-prep topics (SSC/UPSC/Banking/Railways style):** Indian Polity, History, Geography, Economy, General Science, Static GK, Reasoning, Quant Aptitude — or a mix.
+- **Time-pass topics:** General Knowledge, Sports, Movies & TV, Science & Nature, Space & Astronomy, Food & Drink, Animals, Mythology.
+- **Exam-prep topics (SSC/UPSC/Banking/Railways style):** Indian Polity, History, Geography, Economy, General Science, Static GK, Reasoning, Quant Aptitude, World GK, Computers & IT, English.
+- **Pick any mix of topics** — one, several (e.g. Sports + Movies), a whole group, or all of them.
 - **Difficulty:** Easy / Medium / Hard / Mixed. Pick 5, 10 or 15 questions per game.
 - Everyone answers the same question at once; **faster correct answers score more**, with a streak bonus. Live leaderboard and a winner at the end. Empty seats can be filled with bots.
 - Answer with the mouse or keys **1–4 / A–D**. Questions live in `public/questions.json` — add your own there.

@@ -84,7 +84,9 @@ addEventListener('keydown', e => {
 });
 
 // ---------------- lobby controls ----------------
-let cfg = { cat: 'mix_all', diff: 'mixed', total: 10 };
+let cfg = { sel: [], diff: 'mixed', total: 10 };
+const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+const groupIds = g => cats.filter(c => c.group === g).map(c => c.id);
 function buildLobbyControls() {
   const mk = (label, active, on) => {
     const d = document.createElement('div');
@@ -96,18 +98,31 @@ function buildLobbyControls() {
   const tp = $('catTimepass'), ex = $('catExam'), mx = $('catMix');
   tp.innerHTML = ex.innerHTML = mx.innerHTML = '';
   cats.filter(c => c.group === 'timepass').forEach(c =>
-    tp.appendChild(mk('<span class="e">' + c.emoji + '</span>' + esc(c.name), cfg.cat === c.id, () => setCfg({ cat: c.id }))));
+    tp.appendChild(mk('<span class="e">' + c.emoji + '</span>' + esc(c.name), cfg.sel.includes(c.id), () => toggleCat(c.id))));
   cats.filter(c => c.group === 'exam').forEach(c =>
-    ex.appendChild(mk('<span class="e">' + c.emoji + '</span>' + esc(c.name), cfg.cat === c.id, () => setCfg({ cat: c.id }))));
-  [['mix_all', '🎲 All topics'], ['mix_timepass', '🎉 Time-pass mix'], ['mix_exam', '🎓 Exam mix']].forEach(([id, lbl]) =>
-    mx.appendChild(mk(lbl, cfg.cat === id, () => setCfg({ cat: id }))));
+    ex.appendChild(mk('<span class="e">' + c.emoji + '</span>' + esc(c.name), cfg.sel.includes(c.id), () => toggleCat(c.id))));
+  const allIds = cats.map(c => c.id);
+  mx.appendChild(mk('🎲 Select all', sameSet(cfg.sel, allIds), () => setSel(allIds)));
+  mx.appendChild(mk('🎉 All time-pass', sameSet(cfg.sel, groupIds('timepass')), () => setSel(groupIds('timepass'))));
+  mx.appendChild(mk('🎓 All exam', sameSet(cfg.sel, groupIds('exam')), () => setSel(groupIds('exam'))));
+  mx.appendChild(mk('✖ Clear', false, () => setSel([])));
   const dp = $('diffPills'); dp.innerHTML = '';
   [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard'], ['mixed', 'Mixed']].forEach(([id, lbl]) =>
     dp.appendChild(mk(lbl, cfg.diff === id, () => setCfg({ diff: id }))));
   const cp = $('countPills'); cp.innerHTML = '';
   [5, 10, 15].forEach(n => cp.appendChild(mk(n + ' Qs', cfg.total === n, () => setCfg({ total: n }))));
+  $('selNote').textContent = cfg.sel.length === 0
+    ? 'No topic picked — all topics will be used.'
+    : 'Selected: ' + cfg.sel.length + (cfg.sel.length === 1 ? ' topic' : ' topics') + '.';
 }
-function setCfg(patch) { Object.assign(cfg, patch); send({ t: 'config', cat: cfg.cat, diff: cfg.diff, total: cfg.total }); buildLobbyControls(); }
+function toggleCat(id) {
+  if (cfg.sel.includes(id)) cfg.sel = cfg.sel.filter(x => x !== id);
+  else cfg.sel = cfg.sel.concat(id);
+  pushCfg();
+}
+function setSel(arr) { cfg.sel = arr.slice(); pushCfg(); }
+function setCfg(patch) { Object.assign(cfg, patch); pushCfg(); }
+function pushCfg() { send({ t: 'config', cats: cfg.sel, diff: cfg.diff, total: cfg.total }); buildLobbyControls(); }
 
 // ---------------- feed ----------------
 function addFeed(text) {
@@ -131,9 +146,9 @@ function render(s) {
     prevPhase = s.ph;
   }
 
-  // sync lobby selection from server
-  if (s.ph === 'lobby' && cats.length && (cfg.cat !== s.cat || cfg.diff !== s.diff || cfg.total !== s.total)) {
-    cfg = { cat: s.cat, diff: s.diff, total: s.total }; buildLobbyControls();
+  // sync lobby selection from server (so everyone sees the same config)
+  if (s.ph === 'lobby' && cats.length && (!sameSet(cfg.sel, s.sel || []) || cfg.diff !== s.diff || cfg.total !== s.reqTotal)) {
+    cfg = { sel: (s.sel || []).slice(), diff: s.diff, total: s.reqTotal }; buildLobbyControls();
   }
 
   // top bar
