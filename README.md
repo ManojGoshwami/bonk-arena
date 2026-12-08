@@ -1,6 +1,6 @@
 # Game Arcade
 
-Two browser party games you can play with friends on the same Wi-Fi — no installs for players, just a link. Pick a game from the home page:
+Three browser party games you can play with friends on the same Wi-Fi or over a public link — no installs for players, just a link. Pick a game from the home page:
 
 - **Bonk Arena** (2–8 players) — bump friends off a shrinking arena; last ball rolling scores a point, first to 5 wins.
 - **Raja Mantri Chor Sipahi** (4 players) — the classic Indian guessing game; the Sipahi hunts the hidden Chor.
@@ -76,17 +76,22 @@ A live multiplayer quiz for both fun and serious prep:
 
 ## Permanent free link (deploy to Render)
 
-Host the game in the cloud so it has a stable link with **no reminder page**, reachable even when your PC is off.
+Host the game in the cloud so it has a stable link with **no reminder page**, reachable from any laptop or phone even when your PC is off.
 
-1. Sign up at [render.com](https://render.com) (free) and connect your GitHub account.
-2. **New ▸ Blueprint**, pick this repo, and approve the `render.yaml` it finds. (Or **New ▸ Web Service**: Build `npm install --omit=dev`, Start `node server.js`, Instance type **Free**.)
-3. Deploy. Your link will be `https://<service-name>.onrender.com` — rename the service to change it.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/ManojGoshwami/bonk-arena)
+
+1. Sign up at [render.com](https://render.com) (free) — the fastest is **Sign in with GitHub**.
+2. Click the **Deploy to Render** button above (or **New ▸ Blueprint**, pick this repo). Render reads `render.yaml` automatically; click **Apply**. (Manual alternative — **New ▸ Web Service**: Build `npm install --omit=dev`, Start `node server.js`, Instance type **Free**.)
+3. Wait ~2 minutes for the first build. Your permanent link appears as `https://<service-name>.onrender.com` — share it with anyone, on any device. Rename the service to change the name.
 
 The free instance sleeps after ~15 minutes idle, so the first visit after a quiet spell takes ~30–60 seconds to wake, then it's fast.
 
 ## Files
 
-- `server.js` — HTTP + WebSocket server hosting both games
+- `server.js` — HTTP + WebSocket server hosting all three games
 - `public/index.html` — game chooser (home page)
 - `public/bonk.html`, `public/client.js` — Bonk Arena
 - `public/raja.html`, `public/raja.js` — Raja Mantri Chor Sipahi
+- `public/quiz.html`, `public/quiz.js`, `public/questions.json` — Quiz Battle
+- `render.yaml` — one-click Render deploy config
+- `test/client.test.js` — headless client tests (`npm test`)
